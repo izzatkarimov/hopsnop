@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { profileHref } from "@/components/posts/links";
 import { FollowButton } from "@/components/profile/follow-button";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -248,9 +249,7 @@ function AccountCard({ profile, isViewer, onFollowChange }: AccountCardProps) {
             <span className="truncate text-meta text-muted">@{profile.username}</span>
           </Link>
           {isViewer ? (
-            <span className="shrink-0 rounded-full bg-ink/12 px-2 py-1 text-meta font-semibold text-ink">
-              You
-            </span>
+            <Badge tone="ink">You</Badge>
           ) : (
             <FollowButton
               username={profile.username}

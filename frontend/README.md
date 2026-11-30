@@ -75,40 +75,40 @@ Tailwind's theme, so a light theme would only have to redefine those variables.
 - Every control shows `focus-ring` when focused from the keyboard: an `ink`
   border and a 4px `accent` ring. Anything else focusable gets an `ink` outline.
 - The dotted page background (`dot-grid`), the glow behind the sign-in card
-  (`glow`) and the light along the stories tile (`glow-top`) are CSS
-  gradients: no image is loaded.
+  (`glow`), the light along the stories tile (`glow-top`) and the one in the
+  privacy checkup (`glow-success`) are CSS gradients: no image is loaded.
 - What is behind a dialog is blurred by 6px under a 64% scrim, and behind the
   story viewer by 16px under an 86% one (`viewer-backdrop`); glass surfaces
   blur by 8px.
 - Transitions run only with `motion-safe:`, so they stop for anyone who asks
   for reduced motion.
-- The older colour names (`background`, `foreground`, `border`, `hover`,
-  `accent-hover`, `accent-foreground`) still map onto the palette, for screens
-  that don't use these components yet.
 
 **Components** (`components/ui/`):
 
 | Component | What it does |
 | --- | --- |
-| `Button`, `ButtonLink` | Primary, secondary, ghost, link, danger or danger-ghost; 36 or 48px tall; an optional leading icon. A button is `type="button"` unless told otherwise |
+| `Button`, `ButtonLink` | Primary, secondary, outline, ghost, link, danger, danger-soft or danger-ghost; 36 or 48px tall; an optional leading icon. A button is `type="button"` unless told otherwise |
 | `IconButton` | A button with only an icon; its `label` is required and is its accessible name. `overlay` is for controls on a picture |
 | `Field`, `TextAreaField` | Label, hint, error, prefix and a trailing slot. An error replaces the hint, sets `aria-invalid` and is linked with `aria-describedby`. `appearance="code"` is for one-time codes, `"pill"` for search; `counter` is shown by the label and linked like the hint; `labelHidden` keeps the label for assistive technology only |
+| `CodeInput` | Six boxes drawn over one real input for a 6-digit code, so typing, pasting and autofill work as in any input. It never sends by itself |
+| `Badge` | A short label next to a title, e.g. On |
 | `Slider` | A native range input |
 | `PhotoInput` | A file input for a JPEG, PNG or WebP that looks like a button |
 | `Checkbox` | A native checkbox with a label, a hint and an error |
 | `Card` | A `shell` holding `tile`s |
 | `SegmentedControl` | Tabs, with the WAI-ARIA keyboard behaviour |
 | `Avatar` | A picture from the API or the initials; optionally a story ring |
-| `Dialog` | A modal `<dialog>`, named by its title. Tab stays inside it, Escape or Cancel closes it, the page behind it doesn't scroll, and focus goes back to what opened it. `headerStart` takes Cancel's place, e.g. for a back button, and `flush` lets the body reach the panel's edges; `variant="fullscreen"` shows only its content, over the darker backdrop, for the story viewer |
+| `Dialog` | A modal `<dialog>`, named by its title. Tab stays inside it, Escape or Cancel closes it, the page behind it doesn't scroll, and focus goes back to what opened it. `headerStart` takes Cancel's place, e.g. for a back button, `flush` lets the body reach the panel's edges, and `header={false}` leaves the heading to the body; `variant="fullscreen"` shows only its content, over the darker backdrop, for the story viewer |
 | `Menu`, `MenuItem` | A menu under a button, with the WAI-ARIA keyboard behaviour: arrows, Home and End move, Escape goes back to the button, Tab or a click elsewhere closes it |
-| `Notice` | An error (`role="alert"`) or information (`role="status"`), with an optional title |
+| `Notice` | An error (`role="alert"`), or a warning or information (`role="status"`), with an optional title |
 | `IconBadge`, `TextLink`, `Wordmark` | The round icon above a sign-in card's heading, a link in running text, the logo |
 | `icons.tsx` | Outline icons on a 24-unit grid, drawn 2px wide from 20px and 1.5px below, with filled versions for the current page and other "on" states. Only icons in use are included |
 
 **The app shell** (`components/layout/`). From 1024px: a 240px sidebar with
 the navigation, New post, the signed-in user and Log out; the page in a 640px
 column; and from 1100px a 240px panel on the right, which shrinks the column
-rather than overflow. Between 640 and 1024px the sidebar is a 72px rail of
+rather than overflow. A page can put a card of its own there with `RailCard`,
+which shows the page's own state. Between 640 and 1024px the sidebar is a 72px rail of
 icons. Below 640px there is a top bar with Settings and a floating bar at the
 bottom with Home, Search, New post and Profile.
 
@@ -157,16 +157,17 @@ type a recovery code. A wrong code keeps the step; an expired or voided
 challenge goes back to the password, which has to be typed again. A code of the
 wrong shape isn't sent, as it would only count as a wrong one.
 
-**Settings** (`components/settings/two-factor-section.tsx`) show whether it is
-on and how many recovery codes are left, with a warning at 3 or fewer. Turning
-it on asks for the password, then shows a QR code of the `otpauth://` URI and
-the same key as text, then asks for a code. Replacing the codes takes the
+**In [Settings](#settings)** a row says whether it is on and how many recovery
+codes are left, with a warning at 3 or fewer. Turning it on takes three steps
+in a dialog: the password; a QR code of the `otpauth://` URI, the same key as
+text and a code from the app; the recovery codes. Replacing the codes takes the
 password and a code from the app; turning it off takes the password, a code or
 a recovery code, and a confirmation. Each ends the other sessions, so the
 sessions list is loaded again.
 
 **Recovery codes** are shown once, with Copy and a `.txt` download made in the
-browser, and can be closed only once the user says they are saved.
+browser. Done asks for the confirmation that they are saved, and Escape asks
+before they are lost. Closing the tab isn't caught.
 
 **Secrets.**
 
@@ -176,8 +177,8 @@ browser, and can be closed only once the user says they are saved.
   is confirmed, because `POST /auth/two-factor/confirm` needs it again. It is
   never shown back, and goes when the setup ends: confirmed, cancelled, expired
   or left.
-- The secret, the URI and the recovery codes live in the state of the step
-  that shows them and go when it closes. They are marked `translate="no"`, as a
+- The secret, the URI and the recovery codes live in the state of the dialog
+  that shows them, or of the page that opened it, and go when it closes. They are marked `translate="no"`, as a
   browser's page translation would send them to a third party.
 - A page can only drop a string; JavaScript can't wipe it from memory. Whatever
   the user copies stays on the clipboard.
@@ -186,6 +187,27 @@ browser, and can be closed only once the user says they are saved.
 [`qr`](https://github.com/paulmillr/qr), which has no dependencies. Its module
 grid becomes one SVG `<path>`: no markup string, image address or inline
 style, so the CSP needed no change.
+
+## Settings
+
+`components/settings/`, one page of cards whose changes happen in dialogs.
+
+- **Account.** One `GET /users/me` gives the profile, the email and the
+  two-factor status. The email is kept only in the page's own state, never in
+  the auth provider, and is gone once the page is left. The name opens Edit
+  profile; the API can't change the username or the email.
+- **Sessions.** The API keeps no browser or device, on purpose, so a row says
+  when it signed in and when it was last active. That time can be 5 minutes
+  behind, so only "This browser" is ever called active now.
+- **Log out** is here too, because the sidebar's button isn't shown on phones
+  and doesn't fit on very low screens. It doesn't depend on the list loading.
+- **Password, data and deletion** each ask for the password in a dialog, which
+  forgets it when it closes. The download is a ZIP, saved from memory.
+- **Deleting the account** lists what goes, and what doesn't: replies by others
+  stay under a placeholder, the username becomes available, and copies in
+  backups last as long as those backups.
+- **Privacy checkup**, in the right panel from 1100px: two-factor login, and
+  whether other sessions are logged in. It shows only once both are known.
 
 ## Profiles
 

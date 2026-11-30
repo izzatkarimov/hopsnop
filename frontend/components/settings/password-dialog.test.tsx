@@ -1,38 +1,65 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { api, deferred, json } from "@/test/api";
-import { authState, renderSignedIn } from "@/test/render";
-import { PasswordSection } from "./password-section";
+import { api, deferred, json, networkError } from "@/test/api";
+import { authState } from "@/test/render";
+import { fill, other, current as thisSession, renderSettings } from "@/test/settings";
+
+const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const CURRENT = "current password 1";
 const NEW = "a new password 2";
+const CHANGED = "Your password has been changed. Any other sessions have been logged out.";
 
 async function setup() {
-  const onChanged = vi.fn();
-  await renderSignedIn(<PasswordSection onChanged={onChanged} />);
+  const { user } = await renderSettings({ sessions: [[thisSession, other], [thisSession]] });
+  await user.click(screen.getByRole("button", { name: "Change password" }));
+  const dialog = screen.getByRole("dialog", { name: "Change password" });
   return {
-    onChanged,
-    user: userEvent.setup(),
-    current: screen.getByLabelText("Current password"),
-    next: screen.getByLabelText("New password"),
-    confirm: screen.getByLabelText("Confirm new password"),
-    submit: screen.getByRole("button", { name: "Change password" }),
+    user,
+    dialog,
+    current: within(dialog).getByLabelText("Current password"),
+    next: within(dialog).getByLabelText("New password"),
+    confirm: within(dialog).getByLabelText("Confirm new password"),
+    submit: within(dialog).getByRole("button", { name: "Change password" }),
   };
 }
 
 type Fields = Awaited<ReturnType<typeof setup>>;
 
-async function fill({ user, current, next, confirm }: Fields, values = [CURRENT, NEW, NEW]) {
+async function fillIn({ user, current, next, confirm }: Fields, values = [CURRENT, NEW, NEW]) {
   const [a, b, c] = values;
-  if (a) await user.type(current, a);
-  if (b) await user.type(next, b);
-  if (c) await user.type(confirm, c);
+  if (a) await fill(user, current, a);
+  if (b) await fill(user, next, b);
+  if (c) await fill(user, confirm, c);
 }
 
 const changeRequests = () => api.calls("POST", "/auth/change-password");
 
-describe("PasswordSection", () => {
+describe("PasswordDialog", () => {
+  it("opens on the current password, says what it does, and gives focus back", async () => {
+    const { user, dialog, current, next } = await setup();
+
+    expect(current).toHaveFocus();
+    expect(next).toHaveAccessibleDescription("Use 12 to 128 characters.");
+    expect(dialog).toHaveTextContent("You stay logged in in this browser.");
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change password" })).toHaveFocus();
+  });
+
+  it("forgets what was typed when it is closed", async () => {
+    const fields = await setup();
+    await fillIn(fields);
+    await fields.user.keyboard("{Escape}");
+
+    await fields.user.click(screen.getByRole("button", { name: "Change password" }));
+
+    expect(screen.getByLabelText("Current password")).toHaveValue("");
+    expect(changeRequests()).toEqual([]);
+  });
+
   it("asks for every field and sends nothing until they are given", async () => {
     const fields = await setup();
 
@@ -46,15 +73,9 @@ describe("PasswordSection", () => {
     expect(changeRequests()).toEqual([]);
   });
 
-  it("states the password requirements next to the new password", async () => {
-    const { next } = await setup();
-
-    expect(next).toHaveAccessibleDescription("Use 12 to 128 characters.");
-  });
-
   it("checks that the confirmation matches before sending", async () => {
     const fields = await setup();
-    await fill(fields, [CURRENT, NEW, `${NEW}!`]);
+    await fillIn(fields, [CURRENT, NEW, `${NEW}!`]);
 
     await fields.user.click(fields.submit);
 
@@ -68,7 +89,7 @@ describe("PasswordSection", () => {
 
   it("holds the new password to the backend's minimum before sending", async () => {
     const fields = await setup();
-    await fill(fields, [CURRENT, "short", "short"]);
+    await fillIn(fields, [CURRENT, "short", "short"]);
 
     await fields.user.click(fields.submit);
 
@@ -77,29 +98,29 @@ describe("PasswordSection", () => {
     expect(changeRequests()).toEqual([]);
   });
 
-  it("changes the password, clears every field and says what happened", async () => {
+  it("changes the password, closes, says what happened and loads the sessions again", async () => {
     api.on("POST", "/auth/change-password", json(200, { message: "Password has been changed." }));
     const fields = await setup();
-    await fill(fields);
+    await fillIn(fields);
 
     await fields.user.click(fields.submit);
 
-    expect(
-      await screen.findByText("Your password has been changed. Any other sessions have been signed out."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(CHANGED)).toHaveAttribute("role", "status");
     expect(changeRequests().map((call) => call.body)).toEqual([
       { current_password: CURRENT, new_password: NEW },
     ]);
-    for (const input of [fields.current, fields.next, fields.confirm]) expect(input).toHaveValue("");
-    expect(screen.getByRole("heading", { name: "Password" })).toHaveFocus();
-    expect(fields.onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change password" })).toHaveFocus();
+    expect(await screen.findByText("You aren't logged in anywhere else.")).toBeInTheDocument();
+    expect(api.calls("GET", "/auth/sessions")).toHaveLength(2);
+    expect(api.calls("DELETE")).toEqual([]);
     expect(authState()).toBe("authenticated");
   });
 
   it("shows a wrong current password on its field, and keeps the session", async () => {
     api.on("POST", "/auth/change-password", json(400, { detail: "Current password is incorrect." }));
     const fields = await setup();
-    await fill(fields);
+    await fillIn(fields);
 
     await fields.user.click(fields.submit);
 
@@ -108,8 +129,8 @@ describe("PasswordSection", () => {
     );
     expect(fields.current).toHaveFocus();
     expect(fields.next).toHaveValue(NEW);
-    expect(fields.onChanged).not.toHaveBeenCalled();
     expect(authState()).toBe("authenticated");
+    expect(api.calls("GET", "/auth/sessions")).toHaveLength(1);
   });
 
   it("shows the backend's own refusal of the new password on that field", async () => {
@@ -127,7 +148,7 @@ describe("PasswordSection", () => {
       }),
     );
     const fields = await setup();
-    await fill(fields);
+    await fillIn(fields);
 
     await fields.user.click(fields.submit);
 
@@ -139,29 +160,36 @@ describe("PasswordSection", () => {
 
   it.each([
     ["a server error", json(500, { detail: "Internal server error." }), "Something went wrong. Please try again."],
+    ["a forbidden request", json(403, { detail: "Origin not allowed." }), "Something went wrong. Please try again."],
+    ["no connection", networkError(), "Couldn't reach Hopsnop. Check your connection and try again."],
     [
       "too many wrong passwords",
       json(429, { detail: "Too many requests. Try again later." }, { "Retry-After": "600" }),
       "Too many attempts. Please wait about 10 minutes before trying again.",
     ],
+    [
+      "a refusal of no field in particular",
+      json(422, { detail: "Not accepted." }),
+      "Some details were not accepted. Check them and try again.",
+    ],
   ])("explains %s and keeps what was typed", async (_, reply, message) => {
     api.on("POST", "/auth/change-password", reply);
     const fields = await setup();
-    await fill(fields);
+    await fillIn(fields);
 
     await fields.user.click(fields.submit);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(await within(fields.dialog).findByRole("alert")).toHaveTextContent(message);
     expect(fields.current).toHaveValue(CURRENT);
-    expect(fields.onChanged).not.toHaveBeenCalled();
+    expect(fields.submit).toBeEnabled();
   });
 
-  it("sends one request however often the form is submitted meanwhile", async () => {
+  it("sends one request, and can't be closed, while it is on its way", async () => {
     const answer = deferred();
     api.on("POST", "/auth/change-password", answer.reply);
     const fields = await setup();
-    await fill(fields);
-    const form = fields.submit.closest("form")!;
+    await fillIn(fields);
+    const form = fields.current.closest("form")!;
 
     // Twice before React renders again, which the disabled button cannot stop.
     fireEvent.submit(form);
@@ -169,20 +197,21 @@ describe("PasswordSection", () => {
 
     expect(changeRequests()).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Changing password…" })).toBeDisabled();
+    await fields.user.keyboard("{Escape}");
+    expect(fields.dialog).toBeInTheDocument();
 
     await act(() => answer.respond(json(200, { message: "Password has been changed." })));
-    expect(await screen.findByRole("button", { name: "Change password" })).toBeEnabled();
+    expect(await screen.findByText(CHANGED)).toBeInTheDocument();
     expect(changeRequests()).toHaveLength(1);
   });
 
   it("lets go of the user when the backend says the session has ended", async () => {
     api.on("POST", "/auth/change-password", json(401, { detail: "Not authenticated." }));
     const fields = await setup();
-    await fill(fields);
+    await fillIn(fields);
 
     await fields.user.click(fields.submit);
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
-    expect(fields.onChanged).not.toHaveBeenCalled();
   });
 });

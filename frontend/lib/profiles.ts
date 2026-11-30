@@ -1,6 +1,6 @@
 import { ApiError, apiRequest, isApiError } from "./api";
 import { isUsername } from "./auth-validation";
-import type { Profile, PublicProfile, TwoFactorStatus } from "./types";
+import type { AccountSettings, Profile, PublicProfile, TwoFactorStatus } from "./types";
 
 type ProfileFields = {
   id: string;
@@ -79,11 +79,8 @@ export async function getCurrentProfile(): Promise<Profile> {
   return toProfile(await apiRequest<MyProfileResponse>("/users/me"));
 }
 
-/** Only the two-factor fields; the rest of the private profile is left behind. */
-export async function getTwoFactorStatus(): Promise<TwoFactorStatus> {
-  const response = await apiRequest<MyProfileResponse>("/users/me");
-  const enabled = response?.two_factor_enabled;
-  const recoveryCodesLeft = response?.recovery_codes_left;
+function toTwoFactorStatus(response: MyProfileResponse): TwoFactorStatus {
+  const { two_factor_enabled: enabled, recovery_codes_left: recoveryCodesLeft } = response;
   if (
     typeof enabled !== "boolean" ||
     typeof recoveryCodesLeft !== "number" ||
@@ -93,6 +90,22 @@ export async function getTwoFactorStatus(): Promise<TwoFactorStatus> {
     throw new ApiError("server", null, "The server sent an unexpected profile.");
   }
   return { enabled, recoveryCodesLeft };
+}
+
+/** The only place the email is read; see AccountSettings. */
+export async function getAccountSettings(): Promise<AccountSettings> {
+  const response = await apiRequest<MyProfileResponse>("/users/me");
+  const profile = toProfile(response);
+  const { email, email_verified_at: verifiedAt } = response;
+  if (typeof email !== "string" || (typeof verifiedAt !== "string" && verifiedAt !== null)) {
+    throw new ApiError("server", null, "The server sent an unexpected profile.");
+  }
+  return {
+    profile,
+    email,
+    emailVerified: verifiedAt !== null,
+    twoFactor: toTwoFactorStatus(response),
+  };
 }
 
 /** The backend rejects an empty set of changes: send at least one field. */

@@ -66,6 +66,14 @@ export type TwoFactorStatus = {
   recoveryCodesLeft: number;
 };
 
+/** For the settings page's own state only: the email goes nowhere else. */
+export type AccountSettings = {
+  profile: Profile;
+  email: string;
+  emailVerified: boolean;
+  twoFactor: TwoFactorStatus;
+};
+
 /** The same secret twice: for the QR code, and for typing in by hand. */
 export type TwoFactorSetup = {
   secret: string;

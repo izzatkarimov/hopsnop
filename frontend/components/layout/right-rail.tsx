@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { SearchTips } from "@/components/explore/search-tips";
+import { RailSlot } from "./rail-slot";
 
 /** From 1100px. Shows nothing needing data the backend lacks: no people suggestions. */
 export function RightRail() {
@@ -16,6 +17,7 @@ export function RightRail() {
           <SearchTips />
         </div>
       )}
+      <RailSlot />
       <p className="px-2 text-meta font-medium text-muted">Hopsnop · Early preview</p>
     </aside>
   );

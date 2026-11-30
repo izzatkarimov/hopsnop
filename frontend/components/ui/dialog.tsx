@@ -18,7 +18,7 @@ const widths = {
 };
 
 type DialogProps = {
-  /** Names the dialog; a panel also shows it in its header. */
+  /** Names the dialog; a panel with a header also shows it there. */
   title: string;
   /** Called on Escape and Cancel; the parent unmounts the dialog to close it. */
   onClose: () => void;
@@ -29,6 +29,8 @@ type DialogProps = {
    */
   variant?: "panel" | "fullscreen";
   footer?: ReactNode;
+  /** False when the body has its own heading; it then needs a way to cancel too. */
+  header?: boolean;
   /** The header's left side instead of Cancel, e.g. a back button. */
   headerStart?: ReactNode;
   /** The header's right side, e.g. "Step 1 of 2". */
@@ -52,6 +54,7 @@ export function Dialog({
   children,
   variant = "panel",
   footer,
+  header = true,
   headerStart,
   headerEnd,
   flush = false,
@@ -119,13 +122,14 @@ export function Dialog({
   }
 
   const fullscreen = variant === "fullscreen";
+  const titled = !fullscreen && header;
 
   return (
     <dialog
       ref={dialogRef}
       aria-modal="true"
-      aria-label={fullscreen ? title : undefined}
-      aria-labelledby={fullscreen ? undefined : titleId}
+      aria-label={titled ? undefined : title}
+      aria-labelledby={titled ? titleId : undefined}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       onCancel={(event) => {
@@ -142,22 +146,24 @@ export function Dialog({
         children
       ) : (
         <div className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-tile surface-tile">
-          <header className="grid min-h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-edge/6 py-2 pr-5 pl-1">
-            <div className="flex">
-              {headerStart ??
-                (dismissible && (
-                  <Button variant="ghost" onClick={requestClose}>
-                    Cancel
-                  </Button>
-                ))}
-            </div>
-            <h2 id={titleId} className="text-center text-body font-semibold">
-              {title}
-            </h2>
-            <div className="flex justify-end text-meta font-medium text-muted">
-              {headerEnd}
-            </div>
-          </header>
+          {header && (
+            <header className="grid min-h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-edge/6 py-2 pr-5 pl-1">
+              <div className="flex">
+                {headerStart ??
+                  (dismissible && (
+                    <Button variant="ghost" onClick={requestClose}>
+                      Cancel
+                    </Button>
+                  ))}
+              </div>
+              <h2 id={titleId} className="text-center text-body font-semibold">
+                {title}
+              </h2>
+              <div className="flex justify-end text-meta font-medium text-muted">
+                {headerEnd}
+              </div>
+            </header>
+          )}
           <div className={`min-h-0 overflow-y-auto ${flush ? "" : "px-5 pt-5 pb-4"}`}>{children}</div>
           {footer && (
             <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-edge/6 py-3 pr-3 pl-5">
