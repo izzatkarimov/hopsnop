@@ -16,6 +16,7 @@ export type Profile = {
   bio: string | null;
   followersCount: number;
   followingCount: number;
+  createdAt: string;
 };
 
 export type PublicProfile = Profile & {

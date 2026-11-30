@@ -1,13 +1,14 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { renderSignedIn } from "@/test/render";
 import { AppShell } from "./app-shell";
 import { RightRail } from "./right-rail";
 
 // The navigation reads the current path, and RequireAuth may redirect.
+const path = vi.hoisted(() => ({ current: "/search" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/search",
+  usePathname: () => path.current,
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
 
@@ -19,6 +20,10 @@ const FORMER_SUGGESTIONS = [
   "Priya Nair",
   "priyanair",
 ];
+
+beforeEach(() => {
+  path.current = "/search";
+});
 
 describe("RightRail", () => {
   it("suggests no people", () => {
@@ -39,6 +44,18 @@ describe("RightRail", () => {
     expect(screen.getByRole("complementary", { name: "About Hopsnop" })).toHaveTextContent(
       "Hopsnop · Early preview",
     );
+  });
+
+  it("describes on Search what can be looked up, and only there", () => {
+    const { rerender } = render(<RightRail />);
+    expect(screen.getByRole("heading", { name: "Find your people" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Accounts that aren't verified yet don't show up in search."),
+    ).toBeInTheDocument();
+
+    path.current = "/profile";
+    rerender(<RightRail />);
+    expect(screen.queryByRole("heading", { name: "Find your people" })).not.toBeInTheDocument();
   });
 
   it("needs no data to render: it makes no request", () => {

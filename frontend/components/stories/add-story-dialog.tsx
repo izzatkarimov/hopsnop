@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { DragEvent, FormEvent, RefObject } from "react";
+import type { DragEvent, FormEvent } from "react";
 import { useAuth, useCurrentUser } from "@/components/auth/auth-provider";
 import { Avatar } from "@/components/ui/avatar";
-import { Button, buttonClass } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { TextAreaField } from "@/components/ui/field";
 import { IconBadge } from "@/components/ui/icon-badge";
@@ -12,16 +12,16 @@ import { IconButton } from "@/components/ui/icon-button";
 import {
   IconArrowLeft,
   IconClock,
-  IconImage,
   IconImageAdd,
   IconShare,
   IconShieldCheck,
 } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
+import { PhotoInput } from "@/components/ui/photo-input";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import type { ApiError } from "@/lib/api";
 import { countCharacters } from "@/lib/posts";
-import { PICTURE_TYPES, validatePictureFile } from "@/lib/profile-validation";
+import { validatePictureFile } from "@/lib/profile-validation";
 import {
   STORY_CAPTION_MAX_LENGTH,
   createStory,
@@ -38,52 +38,6 @@ function pictureErrorFrom(error: ApiError): string {
   }
   // 422: not a picture the backend can use. Its own words.
   return error.fieldErrors.image ?? error.message;
-}
-
-/* Full class names are listed so Tailwind can detect them. */
-
-// The input before it is hidden but takes the focus, so the label shows its ring.
-const photoLabelClass = buttonClass(
-  "secondary",
-  "md",
-  "cursor-pointer peer-focus-visible:inset-ring peer-focus-visible:inset-ring-ink/72 peer-focus-visible:ring-4 peer-focus-visible:ring-accent/40 peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
-);
-
-type PhotoInputProps = {
-  label: string;
-  inputRef: RefObject<HTMLInputElement | null>;
-  onFile: (file: File) => void;
-  disabled?: boolean;
-  invalid: boolean;
-  describedBy?: string;
-};
-
-function PhotoInput({ label, inputRef, onFile, disabled, invalid, describedBy }: PhotoInputProps) {
-  const id = useId();
-  return (
-    <>
-      <input
-        ref={inputRef}
-        id={id}
-        type="file"
-        accept={PICTURE_TYPES.join(",")}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          // Cleared, so choosing the same file again is a change.
-          event.target.value = "";
-          if (file) onFile(file);
-        }}
-        disabled={disabled}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        className="peer sr-only"
-      />
-      <label htmlFor={id} className={photoLabelClass}>
-        <IconImage />
-        {label}
-      </label>
-    </>
-  );
 }
 
 /** Both true of every story: the backend redraws the picture and keeps it for 24 hours. */

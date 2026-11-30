@@ -11,6 +11,7 @@ const FOCUSABLE =
 const widths = {
   sm: "max-w-100",
   md: "max-w-120",
+  form: "max-w-140",
   lg: "max-w-150",
   xl: "max-w-160",
   "2xl": "max-w-184",
@@ -32,6 +33,8 @@ type DialogProps = {
   headerStart?: ReactNode;
   /** The header's right side, e.g. "Step 1 of 2". */
   headerEnd?: ReactNode;
+  /** The body reaches the panel's edges, e.g. for a cover. */
+  flush?: boolean;
   /** False while something is being sent, or until the user may leave. */
   dismissible?: boolean;
   /** Focused on open; otherwise the dialog itself. */
@@ -51,6 +54,7 @@ export function Dialog({
   footer,
   headerStart,
   headerEnd,
+  flush = false,
   dismissible = true,
   initialFocus,
   size = "md",
@@ -154,7 +158,7 @@ export function Dialog({
               {headerEnd}
             </div>
           </header>
-          <div className="min-h-0 overflow-y-auto px-5 pt-5 pb-4">{children}</div>
+          <div className={`min-h-0 overflow-y-auto ${flush ? "" : "px-5 pt-5 pb-4"}`}>{children}</div>
           {footer && (
             <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-edge/6 py-3 pr-3 pl-5">
               {footer}

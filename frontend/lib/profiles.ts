@@ -46,6 +46,7 @@ function toProfile(response: ProfileFields): Profile {
     bio,
     followers_count: followersCount,
     following_count: followingCount,
+    created_at: createdAt,
   } = response;
 
   if (
@@ -55,7 +56,9 @@ function toProfile(response: ProfileFields): Profile {
     (typeof avatarUrl !== "string" && avatarUrl !== null) ||
     (typeof bio !== "string" && bio !== null) ||
     typeof followersCount !== "number" ||
-    typeof followingCount !== "number"
+    typeof followingCount !== "number" ||
+    typeof createdAt !== "string" ||
+    Number.isNaN(Date.parse(createdAt))
   ) {
     throw new ApiError("server", null, "The server sent an unexpected profile.");
   }
@@ -68,6 +71,7 @@ function toProfile(response: ProfileFields): Profile {
     bio,
     followersCount,
     followingCount,
+    createdAt,
   };
 }
 

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-provider";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { IconPencil } from "@/components/ui/icons";
 import { unexpectedErrorMessage } from "@/lib/api";
 import { getPublicProfile } from "@/lib/profiles";
 import type { PublicProfile as PublicProfileData } from "@/lib/types";
@@ -78,30 +80,28 @@ export function PublicProfile({ username }: { username: string }) {
 
   if (state.status === "not_found") {
     return (
-      <EmptyState
-        title="Profile not found"
-        description="This account doesn't exist or isn't available."
-      />
+      <Card>
+        <EmptyState
+          title="Profile not found"
+          description="This account doesn't exist or isn't available."
+        />
+      </Card>
     );
   }
 
   if (state.status === "error") {
     return (
-      <div role="alert">
+      <Card role="alert">
         <EmptyState
           title="Couldn't load this profile"
           description={state.message}
           action={
-            <button
-              type="button"
-              onClick={retry}
-              className="rounded-full bg-accent px-5 py-2 font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
-            >
+            <Button variant="primary" onClick={retry}>
               Try again
-            </button>
+            </Button>
           }
         />
-      </div>
+      </Card>
     );
   }
 
@@ -110,18 +110,15 @@ export function PublicProfile({ username }: { username: string }) {
     auth.status === "authenticated" && auth.user.id === profile.id;
 
   return (
-    <>
+    <Card surface="shell">
       <ProfileHeader
         profile={profile}
         action={
           // Only a shortcut: the backend decides whose profile a request may change.
           isOwnProfile ? (
-            <Link
-              href="/profile"
-              className="rounded-full border border-border px-4 py-1.5 text-body font-semibold transition-colors hover:bg-hover"
-            >
+            <ButtonLink href="/profile" icon={<IconPencil size={16} />}>
               Edit profile
-            </Link>
+            </ButtonLink>
           ) : (
             auth.status === "authenticated" && (
               <FollowButton
@@ -137,6 +134,6 @@ export function PublicProfile({ username }: { username: string }) {
         username={profile.username}
         displayName={profile.displayName}
       />
-    </>
+    </Card>
   );
 }

@@ -38,9 +38,49 @@ describe("PublicProfile", () => {
     expect(await screen.findByRole("heading", { name: "Alice Example" })).toBeInTheDocument();
     expect(details()).toHaveTextContent("@alice_92");
     expect(details()).toHaveTextContent("Writes about trains.");
-    expect(details()).toHaveTextContent("1 Following");
-    expect(details()).toHaveTextContent("3 Followers");
+    expect(details()).toHaveTextContent("1 following");
+    expect(details()).toHaveTextContent("3 followers");
+    expect(details()).toHaveTextContent("Joined February 2026");
     expect(await screen.findByText("Alice's post")).toBeInTheDocument();
+  });
+
+  it("counts a single follower in the singular", async () => {
+    api.on("GET", PROFILE, json(200, profile(alice, { followers_count: 1 })));
+    api.on("GET", POSTS, json(200, page([])));
+    await renderSignedIn(<PublicProfile username="alice_92" />);
+
+    await screen.findByRole("heading", { name: "Alice Example" });
+    expect(details()).toHaveTextContent("1 follower·1 following");
+  });
+
+  it("asks for nothing but the profile and its posts, and shows no tabs or menu", async () => {
+    api.on("GET", PROFILE, json(200, profile(alice)));
+    api.on("GET", POSTS, json(200, page([])));
+    await renderSignedIn(<PublicProfile username="alice_92" />);
+
+    expect(await screen.findByText("No posts yet")).toBeInTheDocument();
+    expect(api.calls().map((call) => call.path).sort()).toEqual(["/auth/me", PROFILE, POSTS]);
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More options" })).not.toBeInTheDocument();
+  });
+
+  it("lets anyone copy its plain address, signed in or not", async () => {
+    api.on("GET", PROFILE, json(200, profile(alice)));
+    api.on("GET", POSTS, json(200, page([])));
+    await renderSignedOut(<PublicProfile username="alice_92" />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Copy profile link" }));
+
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/users/alice_92`);
+    expect(screen.getByText("Link copied.")).toBeInTheDocument();
+  });
+
+  it("refuses a profile without a readable date", async () => {
+    api.on("GET", PROFILE, json(200, profile(alice, { created_at: "soon" })));
+    await renderSignedIn(<PublicProfile username="alice_92" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load this profile");
   });
 
   it("says when there is no such profile, and asks for no posts", async () => {
@@ -114,7 +154,7 @@ describe("Following from a profile", () => {
 
     const following = await screen.findByRole("button", { name: "Following" });
     expect(following).toHaveAttribute("aria-pressed", "true");
-    await waitFor(() => expect(details()).toHaveTextContent("4 Followers"));
+    await waitFor(() => expect(details()).toHaveTextContent("4 followers"));
     expect(api.calls("GET", PROFILE)).toHaveLength(2);
   });
 
@@ -128,7 +168,7 @@ describe("Following from a profile", () => {
     await user.click(button);
 
     expect(await screen.findByRole("button", { name: "Follow" })).toHaveAttribute("aria-pressed", "false");
-    await waitFor(() => expect(details()).toHaveTextContent("2 Followers"));
+    await waitFor(() => expect(details()).toHaveTextContent("2 followers"));
   });
 
   it.each([

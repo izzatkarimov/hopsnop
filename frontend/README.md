@@ -66,7 +66,7 @@ Tailwind's theme, so a light theme would only have to redefine those variables.
 | Type | `text-meta` 12/16, `text-body` 16/24, `text-control` 16/20, `text-lead` 20/28, `text-title` 24/32, `text-display` 28/36, in Bricolage Grotesque; `font-mono` (JetBrains Mono) only for recovery codes and the two-factor key. Both are loaded with `next/font` |
 | Radii | `rounded-chip` 8, `rounded-item` 12, `rounded-field` 16, `rounded-popover` 20, `rounded-tile` 24, `rounded-shell` 32; buttons and pills `rounded-full` |
 | Shadows | `shadow-shell`, `shadow-raised`, `shadow-primary`, `shadow-danger`, `shadow-popover`, `shadow-story` (the story viewer's card), `shadow-story-preview`, `inset-shadow-well` |
-| Story ring | `--story-ring`, the gradient around an author with an unseen story; its colours are used nowhere else |
+| Gradients | `--story-ring`, around an author with an unseen story and nowhere else; `profile-cover`, the decorative band above every profile, the same for everyone |
 | Widths | Tailwind's breakpoints, plus `wide` (1100px); `max-w-main` (640px) for the page column |
 
 - Spacing follows a 4px grid. Borders are inset rings, so a 1px border never
@@ -90,14 +90,16 @@ Tailwind's theme, so a light theme would only have to redefine those variables.
 
 | Component | What it does |
 | --- | --- |
-| `Button`, `ButtonLink` | Primary, secondary, ghost or danger; 36 or 48px tall; an optional leading icon. A button is `type="button"` unless told otherwise |
+| `Button`, `ButtonLink` | Primary, secondary, ghost, link, danger or danger-ghost; 36 or 48px tall; an optional leading icon. A button is `type="button"` unless told otherwise |
 | `IconButton` | A button with only an icon; its `label` is required and is its accessible name. `overlay` is for controls on a picture |
-| `Field`, `TextAreaField` | Label, hint, error, prefix and a trailing slot. An error replaces the hint, sets `aria-invalid` and is linked with `aria-describedby`. `appearance="code"` is for one-time codes |
+| `Field`, `TextAreaField` | Label, hint, error, prefix and a trailing slot. An error replaces the hint, sets `aria-invalid` and is linked with `aria-describedby`. `appearance="code"` is for one-time codes, `"pill"` for search; `counter` is shown by the label and linked like the hint; `labelHidden` keeps the label for assistive technology only |
+| `Slider` | A native range input |
+| `PhotoInput` | A file input for a JPEG, PNG or WebP that looks like a button |
 | `Checkbox` | A native checkbox with a label, a hint and an error |
 | `Card` | A `shell` holding `tile`s |
 | `SegmentedControl` | Tabs, with the WAI-ARIA keyboard behaviour |
 | `Avatar` | A picture from the API or the initials; optionally a story ring |
-| `Dialog` | A modal `<dialog>`, named by its title. Tab stays inside it, Escape or Cancel closes it, the page behind it doesn't scroll, and focus goes back to what opened it. `headerStart` takes Cancel's place, e.g. for a back button; `variant="fullscreen"` shows only its content, over the darker backdrop, for the story viewer |
+| `Dialog` | A modal `<dialog>`, named by its title. Tab stays inside it, Escape or Cancel closes it, the page behind it doesn't scroll, and focus goes back to what opened it. `headerStart` takes Cancel's place, e.g. for a back button, and `flush` lets the body reach the panel's edges; `variant="fullscreen"` shows only its content, over the darker backdrop, for the story viewer |
 | `Menu`, `MenuItem` | A menu under a button, with the WAI-ARIA keyboard behaviour: arrows, Home and End move, Escape goes back to the button, Tab or a click elsewhere closes it |
 | `Notice` | An error (`role="alert"`) or information (`role="status"`), with an optional title |
 | `IconBadge`, `TextLink`, `Wordmark` | The round icon above a sign-in card's heading, a link in running text, the logo |
@@ -184,6 +186,41 @@ browser, and can be closed only once the user says they are saved.
 [`qr`](https://github.com/paulmillr/qr), which has no dependencies. Its module
 grid becomes one SVG `<path>`: no markup string, image address or inline
 style, so the CSP needed no change.
+
+## Profiles
+
+One's own profile (`/profile`) and anyone else's (`/users/{username}`) share
+one layout (`components/profile/`): Edit profile on one's own, Follow or
+Following on others'. "Joined" is the month of `created_at` in UTC, so everyone
+sees the same one. There is one list of posts, replies included, because the
+API has one; splitting it in the browser would make its pages wrong. The button
+next to them copies the profile's plain address and says whether that worked.
+
+- **Edit profile** is a dialog with the display name, the bio, counted to 160
+  as the backend counts it, and the username, which can't be changed. Only what
+  changed is sent. Closing it with unsaved text asks first.
+- **Profile photo** opens over it and saves on its own: Save uploads and Remove
+  photo, which asks first, deletes at once. Both show everywhere straight away,
+  and closing Edit profile afterwards doesn't take them back, so its Cancel
+  becomes Close.
+- **The crop** (`lib/crop.ts`) is a square inside the photo, zoomed from 1 to 3
+  times: by dragging, with the slider, or with the arrow keys, + and − while
+  the photo has focus. The browser turns the photo by its EXIF orientation and
+  draws the square on a canvas, at most 800px a side and never enlarged, as a
+  JPEG for a JPEG and a PNG otherwise, to keep transparency. Only that is
+  uploaded, without the file's name. The API redraws it at 400px and removes
+  any metadata in any case.
+- **Blocked canvases.** Some privacy settings make a canvas give back noise. A
+  small test square is drawn and read first; if it comes back different,
+  nothing is uploaded and the dialog says why.
+
+## Search
+
+Looks up one account by its exact username with `GET /users/{username}`, 400ms
+after typing pauses or on Enter; the API can't search names or posts. A missing
+account, a deactivated one and one whose email address was never verified get
+the same answer and the same message. Nothing that was looked up is kept, in
+the browser's storage or anywhere else.
 
 ## Stories
 

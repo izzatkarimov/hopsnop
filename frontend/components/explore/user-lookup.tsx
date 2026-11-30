@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-provider";
 import { profileHref } from "@/components/posts/links";
+import { FollowButton } from "@/components/profile/follow-button";
 import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
+import { IconSearch } from "@/components/ui/icons";
 import { unexpectedErrorMessage } from "@/lib/api";
 import { isUsername } from "@/lib/auth-validation";
-import { formatCount } from "@/lib/format";
 import { getPublicProfile } from "@/lib/profiles";
 import type { PublicProfile } from "@/lib/types";
+import { SearchTips } from "./search-tips";
 
 const LOOKUP_DELAY_MS = 400;
 
@@ -62,7 +66,6 @@ export function UserLookup() {
   const latest = useRef(0);
   const current = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const headingId = useId();
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -128,71 +131,67 @@ export function UserLookup() {
     if (query.username !== current.current) lookUp(query.username);
   }
 
+  function handleFollowChange(id: string, followedByViewer: boolean) {
+    setLookup((current) =>
+      // Another account may have been looked up since.
+      current.status === "found" && current.profile.id === id
+        ? { ...current, profile: { ...current.profile, followedByViewer } }
+        : current,
+    );
+  }
+
   let result: ReactNode = null;
   if (lookup.status === "loading") {
     result = <LookupSkeleton />;
   } else if (lookup.status === "found") {
-    const isViewer =
-      auth.status === "authenticated" && auth.user.id === lookup.profile.id;
-    result = <AccountRow profile={lookup.profile} isViewer={isViewer} />;
+    const { profile } = lookup;
+    const isViewer = auth.status === "authenticated" && auth.user.id === profile.id;
+    result = (
+      <AccountCard
+        profile={profile}
+        isViewer={isViewer}
+        onFollowChange={(following) => handleFollowChange(profile.id, following)}
+      />
+    );
   } else if (lookup.status === "missing") {
     result = (
-      <EmptyState
-        title={`No account is called @${lookup.username}`}
-        description="Check the spelling. The whole username is needed, not just the start of it."
-      />
+      <Card>
+        <EmptyState
+          title={`No account is called @${lookup.username}`}
+          description="Check the spelling. The whole username is needed, not just the start of it."
+        />
+      </Card>
     );
   } else if (lookup.status === "error") {
     const { username, message } = lookup;
     result = (
-      <div role="alert">
+      <Card role="alert">
         <EmptyState
           title={`Couldn't look up @${username}`}
           description={message}
           action={
-            <button
-              type="button"
-              onClick={() => lookUp(username)}
-              className="rounded-full bg-accent px-5 py-2 font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
-            >
+            <Button variant="primary" onClick={() => lookUp(username)}>
               Try again
-            </button>
+            </Button>
           }
         />
-      </div>
+      </Card>
     );
   }
 
   return (
-    <div>
-      <form
-        role="search"
-        aria-labelledby={headingId}
-        noValidate
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-3 border-b border-border px-4 py-4"
-      >
-        <div className="flex flex-col gap-1">
-          <h2 id={headingId} className="text-lg font-semibold">
-            Find people
-          </h2>
-          <p className="text-body text-muted">
-            Look someone up by their exact username. Searching by name, and
-            searching posts, isn&apos;t available yet. The newest posts from
-            everyone are under{" "}
-            <Link href="/" className="font-medium text-ink hover:underline">
-              For you on Home
-            </Link>
-            .
-          </p>
-        </div>
+    <div className="flex flex-col gap-4">
+      <form role="search" aria-label="Find people" noValidate onSubmit={handleSubmit}>
         <Field
           label="Username"
+          labelHidden
+          appearance="pill"
+          prefix={<IconSearch />}
           type="search"
           name="username"
+          placeholder="Search by exact username"
           value={text}
           onChange={(event) => handleChange(event.target.value)}
-          hint="For example alice_92. The account appears as you type, or press Enter."
           error={problem}
           autoComplete="off"
           autoCapitalize="none"
@@ -202,7 +201,16 @@ export function UserLookup() {
         />
       </form>
 
-      <div aria-busy={lookup.status === "loading"}>{result}</div>
+      <div aria-busy={lookup.status === "loading"}>
+        {result ? (
+          <Card surface="shell">{result}</Card>
+        ) : (
+          // From 1100px the panel on the right says it.
+          <Card className="wide:hidden">
+            <SearchTips />
+          </Card>
+        )}
+      </div>
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -210,17 +218,17 @@ export function UserLookup() {
   );
 }
 
-type AccountRowProps = {
+type AccountCardProps = {
   profile: PublicProfile;
   isViewer: boolean;
+  onFollowChange: (following: boolean) => void;
 };
 
-function AccountRow({ profile, isViewer }: AccountRowProps) {
+function AccountCard({ profile, isViewer, onFollowChange }: AccountCardProps) {
   const href = profileHref(profile.username);
-  const marker = isViewer ? "You" : profile.followedByViewer ? "Following" : null;
 
   return (
-    <div className="flex gap-3 border-b border-border px-4 py-3">
+    <Card className="flex gap-3 p-4">
       {/* Pointer only: keyboard and screen readers reach the profile by name. */}
       <Link
         href={href}
@@ -228,61 +236,49 @@ function AccountRow({ profile, isViewer }: AccountRowProps) {
         aria-hidden="true"
         className="shrink-0 self-start rounded-full"
       >
-        <Avatar user={profile} />
+        <Avatar user={profile} size="post" />
       </Link>
 
-      <div className="min-w-0 flex-1 text-body">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
           <Link href={href} className="group flex min-w-0 flex-col">
-            <span className="truncate font-semibold group-hover:underline">
+            <span className="truncate text-control font-semibold text-primary group-hover:underline">
               {profile.displayName}
             </span>
-            <span className="truncate text-muted">@{profile.username}</span>
+            <span className="truncate text-meta text-muted">@{profile.username}</span>
           </Link>
-          {marker && (
-            <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-ink">
-              {marker}
+          {isViewer ? (
+            <span className="shrink-0 rounded-full bg-ink/12 px-2 py-1 text-meta font-semibold text-ink">
+              You
             </span>
+          ) : (
+            <FollowButton
+              username={profile.username}
+              following={profile.followedByViewer}
+              onChange={onFollowChange}
+            />
           )}
         </div>
 
         {profile.bio && (
           // User-written: only ever rendered as text.
-          <p className="mt-1 line-clamp-2 whitespace-pre-wrap wrap-break-word">
+          <p className="text-body whitespace-pre-wrap text-secondary wrap-break-word">
             {profile.bio}
           </p>
         )}
-
-        <p className="mt-1 flex gap-4 text-muted">
-          <span>
-            <span className="font-semibold text-foreground tabular-nums">
-              {formatCount(profile.followingCount)}
-            </span>{" "}
-            Following
-          </span>
-          <span>
-            <span className="font-semibold text-foreground tabular-nums">
-              {formatCount(profile.followersCount)}
-            </span>{" "}
-            {profile.followersCount === 1 ? "Follower" : "Followers"}
-          </span>
-        </p>
       </div>
-    </div>
+    </Card>
   );
 }
 
 function LookupSkeleton() {
   return (
-    <div
-      aria-hidden="true"
-      className="flex animate-pulse gap-3 border-b border-border px-4 py-3"
-    >
-      <div className="size-10 shrink-0 rounded-full bg-hover" />
-      <div className="flex flex-1 flex-col gap-2.5 pt-1">
-        <div className="h-3 w-1/3 rounded bg-hover" />
-        <div className="h-3 w-1/4 rounded bg-hover" />
+    <Card aria-hidden="true" className="flex gap-3 p-4 motion-safe:animate-pulse">
+      <div className="size-12 shrink-0 rounded-full bg-edge/6" />
+      <div className="flex flex-1 flex-col gap-3 pt-2">
+        <div className="h-3 w-1/3 rounded-full bg-edge/6" />
+        <div className="h-3 w-1/4 rounded-full bg-edge/6" />
       </div>
-    </div>
+    </Card>
   );
 }

@@ -1,11 +1,11 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { ProfileChip } from "@/components/layout/profile-chip";
 import type { MyProfileResponse } from "@/lib/profiles";
-import { API_URL, api, deferred, json } from "@/test/api";
-import { page } from "@/test/fixtures";
+import { api, deferred, json, networkError } from "@/test/api";
+import { page, post, viewerAuthor } from "@/test/fixtures";
 import { account, authState, renderSignedIn } from "@/test/render";
 import { OwnProfile } from "./own-profile";
 
@@ -13,27 +13,6 @@ const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const OLD_PICTURE = `/users/${account.username}/avatar/0b6f1c3e-6a51-4c71-9a4a-0f1f2b3c4d5e`;
-const NEW_PICTURE = `/users/${account.username}/avatar/7d2e9a10-3b4c-4d5e-8f60-718293a4b5c6`;
-const PREVIEW = "blob:http://localhost/preview";
-
-beforeEach(() => {
-  // jsdom has no object URLs.
-  URL.createObjectURL = vi.fn(() => PREVIEW);
-  URL.revokeObjectURL = vi.fn();
-});
-
-afterEach(() => {
-  Reflect.deleteProperty(URL, "createObjectURL");
-  Reflect.deleteProperty(URL, "revokeObjectURL");
-});
-
-function photo(name = "me.jpg", type = "image/jpeg", size = 1000): File {
-  return new File([new Uint8Array(size)], name, { type });
-}
-
-function pictureSources(): string[] {
-  return Array.from(document.querySelectorAll("img"), (image) => image.getAttribute("src") ?? "");
-}
 
 function me(extra: Partial<MyProfileResponse> = {}): MyProfileResponse {
   return {
@@ -67,16 +46,17 @@ async function setup(...profileReplies: Parameters<typeof api.on>[2][]) {
 
 async function openEditor(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+  const dialog = screen.getByRole("dialog", { name: "Edit profile" });
   return {
-    displayName: screen.getByLabelText("Display name"),
-    bio: screen.getByLabelText("Bio"),
-    picture: screen.getByLabelText("Change picture") as HTMLInputElement,
-    save: screen.getByRole("button", { name: "Save" }),
+    dialog,
+    displayName: within(dialog).getByLabelText("Display name"),
+    username: within(dialog).getByLabelText("Username"),
+    bio: within(dialog).getByLabelText("Bio"),
+    save: within(dialog).getByRole("button", { name: "Save" }),
   };
 }
 
 const saves = () => api.calls("PATCH", "/users/me");
-const uploads = () => api.calls("PUT", "/users/me/avatar");
 
 describe("OwnProfile", () => {
   it("shows the signed-in user's own profile, with a way to edit it", async () => {
@@ -85,6 +65,26 @@ describe("OwnProfile", () => {
     expect(await screen.findByRole("heading", { name: "Test Viewer" })).toBeInTheDocument();
     expect(screen.getByText("Old bio")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit profile" })).toBeInTheDocument();
+    const details = screen.getByRole("region", { name: "Profile details" });
+    expect(details).toHaveTextContent("@test_viewer");
+    expect(details).toHaveTextContent("Joined January 2026");
+    expect(details).toHaveTextContent("3 followers·1 following");
+  });
+
+  it("shows one list of posts, replies included, with no tabs, website or email", async () => {
+    api.on("GET", "/users/me", json(200, me()));
+    api.on(
+      "GET",
+      `/users/${account.username}/posts`,
+      json(200, page([post(1, viewerAuthor), post(2, viewerAuthor, { is_reply: true })])),
+    );
+    await renderSignedIn(<OwnProfile />);
+
+    const posts = await screen.findByRole("region", { name: "Posts" });
+    expect(await within(posts).findAllByRole("article")).toHaveLength(2);
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.queryByText(/website|pinned/i)).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(account.email);
   });
 
   it("explains a failure to load, and loads again on request", async () => {
@@ -118,8 +118,9 @@ describe("Editing one's profile", () => {
     expect(await screen.findByRole("heading", { name: "New Name" })).toBeInTheDocument();
     expect(saves().map((call) => call.body)).toEqual([{ display_name: "New Name" }]);
     expect(screen.getByRole("link", { name: "New Name @test_viewer" })).toHaveAttribute("href", "/profile");
-    expect(screen.getByRole("status")).toHaveTextContent("Profile updated.");
-    expect(screen.queryByLabelText("Display name")).not.toBeInTheDocument();
+    expect(screen.getByText("Profile updated.")).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit profile" })).toHaveFocus();
   });
 
   it("clears exactly the bio that was emptied", async () => {
@@ -156,7 +157,7 @@ describe("Editing one's profile", () => {
     await user.click(save);
 
     expect(displayName).toHaveAccessibleDescription("Enter a display name.");
-    expect(bio).toHaveAccessibleDescription("Use at most 160 characters.");
+    expect(bio).toHaveAccessibleDescription("Use at most 160 characters. 161/160");
     expect(displayName).toHaveFocus();
     expect(saves()).toEqual([]);
   });
@@ -194,9 +195,9 @@ describe("Editing one's profile", () => {
     const answer = deferred();
     api.on("PATCH", "/users/me", answer.reply);
     const { user } = await setup();
-    const { bio, save } = await openEditor(user);
+    const { bio } = await openEditor(user);
     await user.type(bio, "!");
-    const form = save.closest("form")!;
+    const form = bio.closest("form")!;
 
     act(() => {
       form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -218,128 +219,151 @@ describe("Editing one's profile", () => {
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
   });
-});
 
-describe("Changing one's picture", () => {
-  it("shows the chosen picture at once and uploads it as a form when saved", async () => {
-    api.on("PUT", "/users/me/avatar", json(200, me({ avatar_url: NEW_PICTURE })));
+  it("opens on the display name, with the username read-only and the bio counted", async () => {
     const { user } = await setup();
-    const { picture, save } = await openEditor(user);
-    const file = photo();
+    const { dialog, displayName, username, bio } = await openEditor(user);
 
-    await user.upload(picture, file);
+    expect(displayName).toHaveFocus();
+    expect(username).toHaveAttribute("readonly");
+    expect(username).toHaveValue("test_viewer");
+    expect(username).toHaveAccessibleDescription("Your username can't be changed.");
+    expect(dialog).toHaveTextContent("Your email is never shown on your profile.");
+    expect(dialog).not.toHaveTextContent(/birthday|website/i);
 
-    expect(screen.getByAltText("Preview of the chosen picture")).toHaveAttribute("src", PREVIEW);
-    expect(uploads()).toEqual([]);
-    await user.click(save);
-
-    await waitFor(() => expect(screen.queryByLabelText("Display name")).not.toBeInTheDocument());
-    const [upload] = uploads();
-    expect(upload.body).toBeInstanceOf(FormData);
-    expect((upload.body as FormData).get("image")).toBe(file);
-    expect(upload.init.headers).toBeUndefined();
-    expect(saves()).toEqual([]);
-    expect(pictureSources()).toEqual([`${API_URL}${NEW_PICTURE}`, `${API_URL}${NEW_PICTURE}`]);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith(PREVIEW);
-  });
-
-  it("sends the picture first and then the text that changed", async () => {
-    api.on("PUT", "/users/me/avatar", json(200, me({ avatar_url: NEW_PICTURE })));
-    api.on("PATCH", "/users/me", json(200, me({ avatar_url: NEW_PICTURE, bio: "New bio" })));
-    const { user } = await setup();
-    const { picture, bio, save } = await openEditor(user);
-
-    await user.upload(picture, photo());
     await user.clear(bio);
-    await user.type(bio, "New bio");
-    await user.click(save);
-
-    expect(await screen.findByText("New bio")).toBeInTheDocument();
-    const writes = api.calls().filter((call) => call.method !== "GET");
-    expect(writes.map((call) => `${call.method} ${call.path}`)).toEqual([
-      "PUT /users/me/avatar",
-      "PATCH /users/me",
-    ]);
-    expect(saves()[0].body).toEqual({ bio: "New bio" });
+    await user.type(bio, " 🌱🌱 ");
+    expect(bio).toHaveAccessibleDescription("2/160");
   });
 
-  it("removes the picture, and shows the initials", async () => {
-    api.on("DELETE", "/users/me/avatar", json(200, me({ avatar_url: null })));
+  it("accepts a bio of exactly 160 characters, an emoji being one", async () => {
+    const bioText = "🌱".repeat(160);
+    api.on("PATCH", "/users/me", json(200, me({ bio: bioText })));
     const { user } = await setup();
-    const { save } = await openEditor(user);
+    const { bio, save } = await openEditor(user);
 
-    await user.click(screen.getByRole("button", { name: "Remove picture" }));
-    expect(screen.queryByRole("button", { name: "Remove picture" })).not.toBeInTheDocument();
+    await user.clear(bio);
+    await user.click(bio);
+    await user.paste(bioText);
     await user.click(save);
 
-    await waitFor(() => expect(api.calls("DELETE", "/users/me/avatar")).toHaveLength(1));
-    await waitFor(() => expect(pictureSources()).toEqual([]));
+    await waitFor(() => expect(saves().map((call) => call.body)).toEqual([{ bio: bioText }]));
   });
 
   it.each([
-    ["a file that is not a picture", photo("notes.txt", "text/plain"), "Choose a JPEG, PNG or WebP picture."],
-    ["a picture larger than 10 MB", photo("big.jpg", "image/jpeg", 10 * 1024 * 1024 + 1), "Choose a picture of at most 10 MB."],
-  ])("refuses %s before sending anything", async (_, file, message) => {
-    const user = userEvent.setup({ applyAccept: false });
-    api.on("GET", "/users/me", json(200, me()));
-    api.on("GET", `/users/${account.username}/posts`, json(200, page([])));
-    await renderSignedIn(<OwnProfile />);
-    const { picture, save } = await openEditor(user);
-
-    await user.upload(picture, file);
-
-    expect(picture).toHaveAccessibleDescription(message);
-    expect(save).toBeDisabled();
-    expect(uploads()).toEqual([]);
-  });
-
-  it("shows the backend's refusal of the file, and keeps the form", async () => {
-    api.on(
-      "PUT",
-      "/users/me/avatar",
-      json(422, { detail: "The file is not a JPEG, PNG or WebP picture that can be read." }),
-    );
+    [
+      "a forbidden change",
+      json(403, { detail: "Origin not allowed." }),
+      "Something went wrong. Please try again.",
+    ],
+    [
+      "a rate limit",
+      json(429, { detail: "Too many requests." }, { "Retry-After": "30" }),
+      "Too many attempts. Please wait 30 seconds before trying again.",
+    ],
+    [
+      "no connection",
+      networkError(),
+      "Couldn't reach Hopsnop. Check your connection and try again.",
+    ],
+    [
+      "a refusal of no field in particular",
+      json(422, { detail: "Not accepted." }),
+      "Some details were not accepted. Check them and try again.",
+    ],
+  ])("explains %s, keeps what was typed and can be sent again", async (_, reply, message) => {
+    api.on("PATCH", "/users/me", reply);
     const { user } = await setup();
-    const { picture, save } = await openEditor(user);
-
-    await user.upload(picture, photo());
-    await user.click(save);
-
-    await waitFor(() =>
-      expect(picture).toHaveAccessibleDescription(
-        "The file is not a JPEG, PNG or WebP picture that can be read.",
-      ),
-    );
-    expect(screen.getByLabelText("Display name")).toBeInTheDocument();
-    expect(saves()).toEqual([]);
-  });
-
-  it("asks for a verified address before a picture is added", async () => {
-    api.on("PUT", "/users/me/avatar", json(403, { detail: "Email address is not verified." }));
-    const { user } = await setup();
-    const { picture, save } = await openEditor(user);
-
-    await user.upload(picture, photo());
-    await user.click(save);
-
-    await waitFor(() =>
-      expect(picture).toHaveAccessibleDescription("Verify your email address before adding a picture."),
-    );
-  });
-
-  it("keeps a picture that was saved when the text then is not", async () => {
-    api.on("PUT", "/users/me/avatar", json(200, me({ avatar_url: NEW_PICTURE })));
-    api.on("PATCH", "/users/me", json(500, { detail: "Internal server error." }));
-    const { user } = await setup();
-    const { picture, bio, save } = await openEditor(user);
-
-    await user.upload(picture, photo());
+    const { dialog, bio, save } = await openEditor(user);
     await user.type(bio, "!");
     await user.click(save);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
-    expect(uploads()).toHaveLength(1);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
+    expect(bio).toHaveValue("Old bio!");
+    expect(save).toBeEnabled();
+  });
+
+  it("can't be closed while it is being saved", async () => {
+    const answer = deferred();
+    api.on("PATCH", "/users/me", answer.reply);
+    const { user } = await setup();
+    const { dialog, bio, save } = await openEditor(user);
+    await user.type(bio, "!");
+    await user.click(save);
+
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(dialog).toBeInTheDocument();
+
+    await act(() => answer.respond(json(200, me({ bio: "Old bio!" }))));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
+
+describe("Leaving the edit dialog", () => {
+  it.each(["Cancel", "Escape"])("closes at once on %s when nothing was changed", async (way) => {
+    const { user } = await setup();
+    await openEditor(user);
+
+    if (way === "Escape") await user.keyboard("{Escape}");
+    else await user.click(screen.getByRole("button", { name: way }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(saves()).toEqual([]);
+  });
+
+  it("asks before changes are lost, and keeps them on request", async () => {
+    const { user } = await setup();
+    const { dialog, bio, displayName } = await openEditor(user);
+    await user.type(bio, " and more");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(pictureSources()).toEqual([`${API_URL}${NEW_PICTURE}`, `${API_URL}${NEW_PICTURE}`]);
+
+    expect(within(dialog).getByRole("group", { name: "Discard your changes?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Discard your changes?" })).not.toBeInTheDocument();
+    expect(bio).toHaveValue("Old bio and more");
+    expect(displayName).toHaveFocus();
+  });
+
+  it("drops the changes only when told to", async () => {
+    const { user } = await setup();
+    const { bio } = await openEditor(user);
+    await user.type(bio, " and more");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("Old bio")).toBeInTheDocument();
+    expect(saves()).toEqual([]);
+  });
+});
+
+describe("Copying the profile's link", () => {
+  it("copies its plain address and says so for a while", async () => {
+    const { user } = await setup();
+    await screen.findByRole("heading", { name: "Test Viewer" });
+
+    await user.click(screen.getByRole("button", { name: "Copy profile link" }));
+
+    expect(await navigator.clipboard.readText()).toBe(
+      `${window.location.origin}/users/test_viewer`,
+    );
+    expect(screen.getByText("Link copied.")).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("button", { name: "More options" })).not.toBeInTheDocument();
+  });
+
+  it("says when the browser refuses", async () => {
+    const { user } = await setup();
+    await screen.findByRole("heading", { name: "Test Viewer" });
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Denied."));
+
+    await user.click(screen.getByRole("button", { name: "Copy profile link" }));
+
+    expect(
+      await screen.findByText("Couldn't copy the link: this browser didn't allow it."),
+    ).toBeInTheDocument();
   });
 });

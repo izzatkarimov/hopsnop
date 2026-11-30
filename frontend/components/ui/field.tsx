@@ -8,12 +8,16 @@ type FieldOwnProps = {
   error?: string | null;
   /** Next to the label, e.g. a link. */
   labelAction?: ReactNode;
+  /** Next to the label and linked to the control, e.g. "72/160". */
+  counter?: string;
+  /** Kept for assistive technology only. */
+  labelHidden?: boolean;
 };
 
 /* Full class names are listed so Tailwind can detect them. */
 
 const boxClass =
-  "flex w-full items-center gap-3 rounded-field bg-well px-4 inset-ring inset-shadow-well motion-safe:transition-shadow";
+  "flex w-full items-center gap-3 bg-well px-4 inset-ring inset-shadow-well motion-safe:transition-shadow";
 
 // The ring follows the text control only, not a button beside it.
 const boxStateClass = {
@@ -30,19 +34,33 @@ const boxStateClass = {
 const controlClass =
   "min-w-0 flex-1 bg-transparent text-primary outline-hidden placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-50";
 
-function useField({ label, hint, error, labelAction }: FieldOwnProps) {
+function useField({ label, hint, error, labelAction, counter, labelHidden }: FieldOwnProps) {
   const id = useId();
   const messageId = useId();
+  const counterId = useId();
   const message = error || hint;
+  const describedBy = [message && messageId, counter && counterId].filter(Boolean).join(" ");
 
   return {
     invalid: Boolean(error),
-    labelRow: (
+    labelRow: labelHidden ? (
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+    ) : (
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-meta font-medium text-secondary">
           {label}
         </label>
         {labelAction}
+        {counter && (
+          <span
+            id={counterId}
+            className={`text-meta font-medium tabular-nums ${error ? "text-danger" : "text-muted"}`}
+          >
+            {counter}
+          </span>
+        )}
       </div>
     ),
     messageRow: message && (
@@ -56,7 +74,7 @@ function useField({ label, hint, error, labelAction }: FieldOwnProps) {
     controlProps: {
       id,
       "aria-invalid": error ? (true as const) : undefined,
-      "aria-describedby": message ? messageId : undefined,
+      "aria-describedby": describedBy || undefined,
     },
   };
 }
@@ -68,7 +86,7 @@ type FieldProps = Omit<ComponentProps<"input">, "id" | "className" | "prefix"> &
     /** After the text, e.g. a button. */
     trailing?: ReactNode;
     /** "code": larger, centred text for one-time codes. */
-    appearance?: "default" | "code";
+    appearance?: "default" | "code" | "pill";
   };
 
 export function Field({
@@ -76,12 +94,14 @@ export function Field({
   hint,
   error,
   labelAction,
+  counter,
+  labelHidden,
   prefix,
   trailing,
   appearance = "default",
   ...inputProps
 }: FieldProps) {
-  const field = useField({ label, hint, error, labelAction });
+  const field = useField({ label, hint, error, labelAction, counter, labelHidden });
   const state = field.invalid ? "invalid" : "valid";
   const code = appearance === "code";
 
@@ -89,7 +109,7 @@ export function Field({
     <div className="flex flex-col gap-2">
       {field.labelRow}
       <div
-        className={`${boxClass} ${boxStateClass.input[state]} ${code ? "h-14" : "h-12"}`}
+        className={`${boxClass} ${boxStateClass.input[state]} ${code ? "h-14" : "h-12"} ${appearance === "pill" ? "rounded-full" : "rounded-field"}`}
       >
         {prefix && (
           <span aria-hidden="true" className="flex shrink-0 text-muted">
@@ -99,7 +119,7 @@ export function Field({
         <input
           {...field.controlProps}
           {...inputProps}
-          className={`${controlClass} h-full ${code ? "text-center text-title font-semibold" : "text-body"}`}
+          className={`${controlClass} h-full read-only:text-secondary ${code ? "text-center text-title font-semibold" : "text-body"}`}
         />
         {trailing}
       </div>
@@ -116,15 +136,17 @@ export function TextAreaField({
   hint,
   error,
   labelAction,
+  counter,
+  labelHidden,
   ...textAreaProps
 }: TextAreaFieldProps) {
-  const field = useField({ label, hint, error, labelAction });
+  const field = useField({ label, hint, error, labelAction, counter, labelHidden });
   const state = field.invalid ? "invalid" : "valid";
 
   return (
     <div className="flex flex-col gap-2">
       {field.labelRow}
-      <div className={`${boxClass} ${boxStateClass.textarea[state]} py-3`}>
+      <div className={`${boxClass} ${boxStateClass.textarea[state]} rounded-field py-3`}>
         <textarea
           {...field.controlProps}
           {...textAreaProps}

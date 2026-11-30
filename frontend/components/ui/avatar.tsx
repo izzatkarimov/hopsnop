@@ -23,7 +23,7 @@ const sizes = {
   md: "size-10 text-base",
   post: "size-12 text-lg",
   story: "size-14 text-xl",
-  lg: "size-20 text-3xl",
+  profile: "size-22 text-3xl",
   xl: "size-24 text-4xl",
 };
 

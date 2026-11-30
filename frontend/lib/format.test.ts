@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstName, formatTimestamp, greeting } from "./format";
+import { firstName, formatMonth, formatTimestamp, greeting } from "./format";
 
 describe("firstName", () => {
   it("is the first word of the display name", () => {
@@ -22,6 +22,15 @@ describe("greeting", () => {
     [23, "evening"],
   ])("at %i:59 is good %s", (hour, part) => {
     expect(greeting("Alice", new Date(2026, 10, 17, hour, 59))).toBe(`Good ${part}, Alice`);
+  });
+});
+
+describe("formatMonth", () => {
+  it.each([
+    ["2026-11-01T00:00:00.000000Z", "November 2026"],
+    ["2026-10-31T23:59:59.000000Z", "October 2026"],
+  ])("gives the month of %s in UTC, wherever this device is", (iso, month) => {
+    expect(formatMonth(iso)).toBe(month);
   });
 });
 
