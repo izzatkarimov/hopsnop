@@ -52,6 +52,30 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
   return (sameYear ? shortDate : shortDateWithYear).format(date);
 }
 
+/** "Nov 12, 2026". */
+export function formatDate(iso: string): string {
+  return shortDateWithYear.format(new Date(iso));
+}
+
+const SESSION_LAG_MINUTES = 5;
+
+function ago(count: number, unit: string): string {
+  return `${count} ${count === 1 ? unit : `${unit}s`} ago`;
+}
+
+/** After "Last active". The backend's time can be 5 minutes behind, so never "now". */
+export function formatLastActive(iso: string, now = Date.now()): string {
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (minutes < SESSION_LAG_MINUTES) return `in the last ${SESSION_LAG_MINUTES} minutes`;
+  if (minutes < 60) return `about ${ago(minutes, "minute")}`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return ago(hours, "hour");
+
+  const days = Math.floor(hours / 24);
+  return days < 7 ? ago(days, "day") : `on ${formatDate(iso)}`;
+}
+
 export function formatFullDate(iso: string): string {
   return fullDate.format(new Date(iso));
 }

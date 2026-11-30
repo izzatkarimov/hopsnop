@@ -75,14 +75,6 @@
 
   --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-
-  /* Older names, mapped onto the palette until every screen uses the ones above. */
-  --color-background: var(--bg);
-  --color-foreground: var(--fg);
-  --color-border: color-mix(in oklab, var(--edge) 6%, transparent);
-  --color-hover: color-mix(in oklab, var(--edge) 4%, transparent);
-  --color-accent-hover: color-mix(in oklab, var(--accent) 85%, white);
-  --color-accent-foreground: #ffffff;
 }
 
 @theme {
@@ -256,6 +248,15 @@
   background-image: radial-gradient(
     ellipse 45% 30% at 50% 0,
     color-mix(in oklab, var(--color-accent) 28%, transparent),
+    transparent
+  );
+}
+
+/* The same in green, behind the privacy checkup's title. */
+@utility glow-success {
+  background-image: radial-gradient(
+    ellipse 60% 5rem at 50% 0,
+    color-mix(in oklab, var(--color-success) 16%, transparent),
     transparent
   );
 }

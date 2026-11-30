@@ -155,4 +155,16 @@ describe("Dialog: full screen", () => {
     await user.keyboard("{Escape}");
     expect(screen.getByText("Closed")).toBeInTheDocument();
   });
+
+  it("still has its name, and no Cancel of its own, without a header", async () => {
+    render(
+      <Dialog title="Delete your account?" header={false} onClose={() => {}}>
+        <h2>Delete your account?</h2>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole("dialog", { name: "Delete your account?" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  });
 });

@@ -4,6 +4,8 @@ import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PasswordField } from "@/components/auth/password-field";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Notice } from "@/components/ui/notice";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import { changePassword, isWrongCurrentPasswordError } from "@/lib/auth";
@@ -65,22 +67,22 @@ function focusFirstInvalid(form: HTMLFormElement, errors: FieldErrors): boolean 
   return true;
 }
 
-type PasswordSectionProps = {
+type PasswordDialogProps = {
   onChanged: () => void;
+  onClose: () => void;
 };
 
 /** The backend sets a new cookie for this session and ends the others. */
-export function PasswordSection({ onChanged }: PasswordSectionProps) {
+export function PasswordDialog({ onChanged, onClose }: PasswordDialogProps) {
   const { expireSession } = useAuth();
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [changed, setChanged] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const headingId = useId();
+  const currentRef = useRef<HTMLInputElement>(null);
+  const formId = useId();
 
   function fieldProps(field: FieldName) {
     return {
@@ -96,7 +98,6 @@ export function PasswordSection({ onChanged }: PasswordSectionProps) {
           [field]: undefined,
           ...(field === "newPassword" && { confirmPassword: undefined }),
         }));
-        setChanged(false);
       },
     };
   }
@@ -110,7 +111,6 @@ export function PasswordSection({ onChanged }: PasswordSectionProps) {
     const found = validate(values);
     setErrors(found);
     setFormError(null);
-    setChanged(false);
     if (focusFirstInvalid(form, found)) return;
 
     inFlight.current = true;
@@ -135,50 +135,36 @@ export function PasswordSection({ onChanged }: PasswordSectionProps) {
       }
       return;
     }
-
-    inFlight.current = false;
-    setSubmitting(false);
-    setValues(EMPTY);
-    setErrors({});
-    setChanged(true);
-    // The focused button was disabled; the heading is right above the message.
-    headingRef.current?.focus();
     onChanged();
   }
 
   return (
-    <section aria-labelledby={headingId} className="border-b border-border">
+    <Dialog
+      title="Change password"
+      onClose={onClose}
+      dismissible={!submitting}
+      initialFocus={currentRef}
+      footer={
+        <Button type="submit" form={formId} variant="primary" disabled={submitting}>
+          {submitting ? "Changing password…" : "Change password"}
+        </Button>
+      }
+    >
       {/* method="post": before JS loads, GET would put the passwords in the URL. */}
       <form
+        id={formId}
         method="post"
         noValidate
         onSubmit={handleSubmit}
-        className="flex flex-col gap-4 px-4 py-4"
+        className="flex flex-col gap-4"
       >
-        <div className="flex flex-col gap-1">
-          <h2
-            id={headingId}
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-lg font-semibold"
-          >
-            Password
-          </h2>
-          <p className="text-body text-muted">
-            Changing your password signs you out of all your other sessions.
-            You stay signed in here.
-          </p>
-        </div>
-
-        {changed && (
-          <Notice tone="info">
-            Your password has been changed. Any other sessions have been
-            signed out.
-          </Notice>
-        )}
+        <p className="text-body text-secondary">
+          Changing your password logs you out of all your other sessions. You stay logged in in
+          this browser.
+        </p>
         {formError && <Notice tone="error">{formError}</Notice>}
-
         <PasswordField
+          ref={currentRef}
           label="Current password"
           autoComplete="current-password"
           {...fieldProps("currentPassword")}
@@ -194,17 +180,7 @@ export function PasswordSection({ onChanged }: PasswordSectionProps) {
           autoComplete="new-password"
           {...fieldProps("confirmPassword")}
         />
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded-full bg-accent px-5 py-1.5 text-body font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-accent"
-          >
-            {submitting ? "Changing password…" : "Change password"}
-          </button>
-        </div>
       </form>
-    </section>
+    </Dialog>
   );
 }

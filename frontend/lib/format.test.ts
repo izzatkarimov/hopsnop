@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstName, formatMonth, formatTimestamp, greeting } from "./format";
+import { firstName, formatLastActive, formatMonth, formatTimestamp, greeting } from "./format";
 
 describe("firstName", () => {
   it("is the first word of the display name", () => {
@@ -31,6 +31,27 @@ describe("formatMonth", () => {
     ["2026-10-31T23:59:59.000000Z", "October 2026"],
   ])("gives the month of %s in UTC, wherever this device is", (iso, month) => {
     expect(formatMonth(iso)).toBe(month);
+  });
+});
+
+describe("formatLastActive", () => {
+  const now = new Date(2026, 10, 16, 12, 0).getTime();
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+
+  it.each([
+    [-2 * MINUTE, "in the last 5 minutes"],
+    [0, "in the last 5 minutes"],
+    [5 * MINUTE - 1, "in the last 5 minutes"],
+    [5 * MINUTE, "about 5 minutes ago"],
+    [59 * MINUTE, "about 59 minutes ago"],
+    [HOUR, "1 hour ago"],
+    [23 * HOUR, "23 hours ago"],
+    [24 * HOUR, "1 day ago"],
+    [6 * 24 * HOUR, "6 days ago"],
+    [7 * 24 * HOUR, "on Nov 9, 2026"],
+  ])("%i ms ago is %s", (age, text) => {
+    expect(formatLastActive(new Date(now - age).toISOString(), now)).toBe(text);
   });
 });
 
