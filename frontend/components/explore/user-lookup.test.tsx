@@ -1,8 +1,8 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { api, deferred, json, networkError } from "@/test/api";
-import { account, renderSignedIn } from "@/test/render";
+import { account, authState, renderSignedIn } from "@/test/render";
 import { UserLookup } from "./user-lookup";
 
 function profile(username: string, displayName: string, extra: object = {}) {
@@ -86,6 +86,106 @@ describe("UserLookup", () => {
 
     await screen.findByRole("link", { name: /Test Viewer/ });
     expect(screen.getByText("You")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Follow/ })).not.toBeInTheDocument();
+  });
+
+  it("describes only what it can do: an exact username", async () => {
+    const { input } = await setup();
+
+    expect(input).toHaveAttribute("placeholder", "Search by exact username");
+    expect(screen.getByText("Type someone's whole username, with or without the @.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Accounts that aren't verified yet don't show up in search."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.queryByText(/recent|might like|followed by/i)).not.toBeInTheDocument();
+  });
+
+  it("says the same of an account that isn't verified as of one that doesn't exist", async () => {
+    // One backend answer for both.
+    api.on("GET", "/users/not_verified", json(404, { detail: "User not found." }));
+    const { user, input } = await setup();
+
+    await user.type(input, "not_verified{Enter}");
+
+    expect(await screen.findByText("No account is called @not_verified")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("No account is called @not_verified.");
+  });
+
+  it("keeps no history of what was looked up", async () => {
+    api.on("GET", "/users/alice_92", json(200, alice));
+    const { user, input } = await setup();
+
+    await user.type(input, "alice_92{Enter}");
+    await screen.findByRole("link", { name: /Alice Example/ });
+    await user.clear(input);
+
+    expect(screen.queryByText(/alice/i)).not.toBeInTheDocument();
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("leaves the slash key alone", async () => {
+    const { user, input } = await setup();
+
+    await user.keyboard("/");
+
+    expect(input).not.toHaveFocus();
+  });
+
+  it("follows the account found, and unfollows it", async () => {
+    api.on("GET", "/users/alice_92", json(200, alice));
+    api.on("POST", "/users/alice_92/follow", json(200, { following: true }));
+    api.on("DELETE", "/users/alice_92/follow", json(200, { following: false }));
+    const { user, input } = await setup();
+    await user.type(input, "alice_92{Enter}");
+
+    await user.click(await screen.findByRole("button", { name: "Follow" }));
+    const following = await screen.findByRole("button", { name: "Following" });
+    expect(following).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(following);
+    expect(await screen.findByRole("button", { name: "Follow" })).toBeInTheDocument();
+    expect(lookups()).toEqual(["alice_92"]);
+  });
+
+  it("never marks another account as followed by a late answer", async () => {
+    const answer = deferred();
+    api.on("GET", "/users/alice_92", json(200, alice));
+    api.on("GET", "/users/bob_77", json(200, bob));
+    api.on("POST", "/users/alice_92/follow", answer.reply);
+    const { user, input } = await setup();
+    await user.type(input, "alice_92{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Follow" }));
+
+    await user.clear(input);
+    await user.type(input, "bob_77{Enter}");
+    await screen.findByRole("link", { name: /Bob Example/ });
+    await act(() => answer.respond(json(200, { following: true })));
+    await settle();
+
+    expect(screen.getByRole("button", { name: "Follow" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("explains a follow that failed", async () => {
+    api.on("GET", "/users/alice_92", json(200, alice));
+    api.on("POST", "/users/alice_92/follow", networkError());
+    const { user, input } = await setup();
+    await user.type(input, "alice_92{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Follow" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach Hopsnop.");
+    expect(screen.getByRole("button", { name: "Follow" })).toBeEnabled();
+  });
+
+  it("lets go of the user when the session has ended", async () => {
+    api.on("GET", "/users/alice_92", json(200, alice));
+    api.on("POST", "/users/alice_92/follow", json(401, { detail: "Not authenticated." }));
+    const { user, input } = await setup();
+    await user.type(input, "alice_92{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Follow" }));
+
+    await waitFor(() => expect(authState()).toBe("unauthenticated"));
   });
 
   it("is busy while the answer is on its way", async () => {

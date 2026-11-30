@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "link" | "danger" | "danger-ghost";
 export type ButtonSize = "md" | "lg";
 
 /* Full class names are listed so Tailwind can detect them. */
@@ -13,7 +13,9 @@ export const buttonVariants: Record<ButtonVariant, string> = {
   primary: "surface-primary text-white not-disabled:hover:brightness-110",
   secondary: "surface-raised text-primary not-disabled:hover:brightness-125",
   ghost: "text-secondary not-disabled:hover:bg-edge/6 not-disabled:hover:text-primary",
+  link: "text-ink not-disabled:hover:bg-edge/6",
   danger: "surface-danger text-white not-disabled:hover:brightness-110",
+  "danger-ghost": "text-danger not-disabled:hover:bg-danger/12",
 };
 
 export const buttonSizes: Record<ButtonSize, string> = {

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Search" };
 export default function SearchPage() {
   return (
     <>
-      <PageHeader title="Search" />
+      <PageHeader title="Search" eyebrow="Find people" />
       <UserLookup />
     </>
   );

@@ -400,3 +400,31 @@ export function IconImageAdd(props: IconProps) {
     </Icon>
   );
 }
+
+export function IconCalendar(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 7C4 5.895 4.895 5 6 5H18C19.105 5 20 5.895 20 7V18C20 19.105 19.105 20 18 20H6C4.895 20 4 19.105 4 18V7Z" />
+      <path d="M4 10H20" />
+      <path d="M8 5V3" />
+      <path d="M16 5V3" />
+    </Icon>
+  );
+}
+
+export function IconCamera(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 7H6.43C7.098 7 7.723 6.666 8.094 6.109L8.906 4.891C9.277 4.334 9.902 4 10.57 4H13.43C14.098 4 14.723 4.334 15.094 4.891L15.906 6.109C16.277 6.666 16.902 7 17.57 7H19C20.105 7 21 7.895 21 9V18C21 19.105 20.105 20 19 20H5C3.895 20 3 19.105 3 18V9C3 7.895 3.895 7 5 7Z" />
+      <path d="M15 13C15 14.657 13.657 16 12 16C10.343 16 9 14.657 9 13C9 11.343 10.343 10 12 10C13.657 10 15 11.343 15 13Z" />
+    </Icon>
+  );
+}
+
+export function IconMinus(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 12H20" />
+    </Icon>
+  );
+}

@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { IconPencil } from "@/components/ui/icons";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import { getCurrentProfile } from "@/lib/profiles";
 import type { Profile } from "@/lib/types";
-import { EditProfileForm } from "./edit-profile-form";
+import { EditProfileDialog } from "./edit-profile-dialog";
 import { ProfileHeader } from "./profile-header";
 import { ProfilePosts } from "./profile-posts";
 import { ProfileSkeleton } from "./profile-skeleton";
@@ -63,64 +66,70 @@ export function OwnProfile() {
     });
   }
 
+  /** Saved on its own, whatever becomes of the text being edited. */
+  function handlePhotoChange(avatarUrl: string | null) {
+    setState((current) =>
+      current.status === "ready"
+        ? { ...current, profile: { ...current.profile, avatarUrl } }
+        : current,
+    );
+    updateUser({ avatarUrl });
+  }
+
   if (state.status === "loading") {
     return <ProfileSkeleton />;
   }
 
   if (state.status === "error") {
     return (
-      <div role="alert">
+      <Card role="alert">
         <EmptyState
           title="Couldn't load your profile"
           description={state.message}
           action={
-            <button
-              type="button"
-              onClick={retry}
-              className="rounded-full bg-accent px-5 py-2 font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
-            >
+            <Button variant="primary" onClick={retry}>
               Try again
-            </button>
+            </Button>
           }
         />
-      </div>
-    );
-  }
-
-  if (editing) {
-    return (
-      <EditProfileForm
-        profile={state.profile}
-        onSaved={handleSaved}
-        onCancel={() => setEditing(false)}
-      />
+      </Card>
     );
   }
 
   return (
     <>
-      <ProfileHeader
-        profile={state.profile}
-        action={
-          <button
-            type="button"
-            onClick={() => {
-              setAnnouncement("");
-              setEditing(true);
-            }}
-            className="rounded-full border border-border px-4 py-1.5 text-body font-semibold transition-colors hover:bg-hover"
-          >
-            Edit profile
-          </button>
-        }
-      />
+      <Card surface="shell">
+        <ProfileHeader
+          profile={state.profile}
+          action={
+            <Button
+              icon={<IconPencil size={16} />}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setAnnouncement("");
+                setEditing(true);
+              }}
+            >
+              Edit profile
+            </Button>
+          }
+        />
+        <ProfilePosts
+          username={state.profile.username}
+          displayName={state.profile.displayName}
+        />
+      </Card>
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      <ProfilePosts
-        username={state.profile.username}
-        displayName={state.profile.displayName}
-      />
+      {editing && (
+        <EditProfileDialog
+          profile={state.profile}
+          onSaved={handleSaved}
+          onPhotoChange={handlePhotoChange}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </>
   );
 }

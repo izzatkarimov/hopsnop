@@ -11,6 +11,11 @@ export function postUrl(postId: string): string {
   return new URL(postHref(postId), window.location.origin).href;
 }
 
+/** The plain address of a profile, with nothing added to it. */
+export function profileUrl(username: string): string {
+  return new URL(profileHref(username), window.location.origin).href;
+}
+
 /** False when the browser has no clipboard here or refuses the write. */
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {

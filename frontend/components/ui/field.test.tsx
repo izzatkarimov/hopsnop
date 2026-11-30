@@ -70,7 +70,25 @@ describe("Field", () => {
   });
 });
 
+describe("Field with a hidden label", () => {
+  it("still has the label as its name", () => {
+    render(<Field label="Username" labelHidden appearance="pill" />);
+
+    expect(screen.getByRole("textbox", { name: "Username" })).toBeInTheDocument();
+  });
+});
+
 describe("TextAreaField", () => {
+  it("links its counter, after the message", () => {
+    const { rerender } = render(<TextAreaField label="Bio" counter="72/160" />);
+    expect(screen.getByLabelText("Bio")).toHaveAccessibleDescription("72/160");
+
+    rerender(<TextAreaField label="Bio" counter="161/160" error="Use at most 160 characters." />);
+    expect(screen.getByLabelText("Bio")).toHaveAccessibleDescription(
+      "Use at most 160 characters. 161/160",
+    );
+  });
+
   it("shows an error the same way", () => {
     render(<TextAreaField label="Bio" hint="Up to 160 characters." error="Use at most 160 characters." />);
 

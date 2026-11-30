@@ -14,6 +14,13 @@ const fullDate = new Intl.DateTimeFormat("en-US", {
   timeStyle: "short",
 });
 
+// In UTC, so everyone sees the same month.
+const monthAndYear = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 const timeOfDay = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
@@ -47,6 +54,11 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
 
 export function formatFullDate(iso: string): string {
   return fullDate.format(new Date(iso));
+}
+
+/** "November 2026". */
+export function formatMonth(iso: string): string {
+  return monthAndYear.format(new Date(iso));
 }
 
 /** 940, 1.2K, 482.3K. */
