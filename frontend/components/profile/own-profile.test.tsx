@@ -100,7 +100,7 @@ describe("OwnProfile", () => {
     await setup(json(401, { detail: "Not authenticated." }));
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
   });
 });
 

@@ -89,7 +89,7 @@ describe("The account card", () => {
     await renderSettings({ accountReplies: [json(401, { detail: "Not authenticated." })] });
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
   });
 });
 
@@ -166,7 +166,7 @@ describe("The security card", () => {
     await user.click(screen.getByRole("button", { name: "Log out" }));
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
   });
 
   it("clears a message once something else is opened", async () => {

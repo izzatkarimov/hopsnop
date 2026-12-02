@@ -23,6 +23,10 @@ async function setup({ twoFactorOn = false } = {}) {
   };
 }
 
+async function settle() {
+  await act(() => new Promise((resolve) => setImmediate(resolve)));
+}
+
 const deleteRequests = () => api.calls("POST", "/auth/delete-account");
 
 describe("DeleteAccountDialog", () => {
@@ -106,6 +110,7 @@ describe("DeleteAccountDialog", () => {
 
     await waitFor(() => expect(password).toHaveAccessibleDescription("Your password is incorrect."));
     expect(password).toHaveFocus();
+    await settle();
     expect(authState()).toBe("authenticated");
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -142,6 +147,7 @@ describe("DeleteAccountDialog", () => {
     await user.click(submit);
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
+    await settle();
     expect(authState()).toBe("authenticated");
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -154,7 +160,7 @@ describe("DeleteAccountDialog", () => {
     await user.click(submit);
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
     expect(deleteRequests().map((call) => call.body)).toEqual([{ password: PASSWORD }]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
