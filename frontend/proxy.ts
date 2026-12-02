@@ -20,8 +20,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Pages only: scripts, styles, fonts and the icon run nothing under a policy.
-      source: "/((?!_next/static|_next/image|favicon.ico).*)",
+      // Pages only: scripts, styles, fonts and the icons run nothing under a policy.
+      source: "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|apple-icon\\.png).*)",
       // Link prefetches fetch data for a page, not a page.
       missing: [
         { type: "header", key: "next-router-prefetch" },

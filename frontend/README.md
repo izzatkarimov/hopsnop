@@ -93,6 +93,12 @@ outbound connection blocked. `app/fonts/index.ts` declares one face per file wit
 metrics, are in `app/globals.css`, because Turbopack names a font's CSS variable
 after its constant rather than its declared family.
 
+**Icons** are Next.js's file conventions in `app/`, which add the `<link>`
+tags themselves: `icon.svg` (dark H on off-white, the colours swapped under
+`prefers-color-scheme: dark`), `favicon.ico` (16, 32 and 48px of the light
+one, for browsers without SVG icons) and `apple-icon.png` (180px of the dark
+one, opaque). The two raster files are rendered from the SVG's artwork.
+
 **Components** (`components/ui/`):
 
 | Component | What it does |
@@ -334,6 +340,10 @@ A nonce only works on a page rendered for the request, so the root layout
 waits for one (`connection()` in `app/layout.tsx`) and no page is built
 ahead of time. `next dev` needs `'unsafe-eval'` for scripts and
 `'unsafe-inline'` for styles; those are added in development only.
+
+Static files get no CSP: `proxy.ts` skips `_next/static`, `_next/image` and
+the three icons (`proxy.test.ts`). `icon.svg` needs that, since its dark
+colours are an inline `<style>` the page policy would block.
 
 **On every response:** `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: no-referrer` (reset and verification links carry their
