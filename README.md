@@ -94,3 +94,10 @@ reads the backend's `.env` like any other command of the API.
 
 `tsc` then names every frontend type that no longer matches. CI fails if the
 committed schema or types are not what the backend produces.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled third-party files keep their own
+licences: Django's list of common passwords (BSD-3-Clause,
+`backend/app/core/common_passwords/LICENSE`) and the fonts in
+`frontend/app/fonts/` (SIL Open Font License 1.1, `OFL.txt` in each folder).
