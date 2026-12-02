@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PasswordField } from "@/components/auth/password-field";
+import { TwoFactorCodeField } from "@/components/auth/two-factor-code-field";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Notice } from "@/components/ui/notice";
@@ -15,6 +16,7 @@ import {
   PASSWORD_MIN_LENGTH,
   validateNewPassword,
 } from "@/lib/auth-validation";
+import { useStepUpCode } from "./use-step-up-code";
 
 const FIELDS = ["currentPassword", "newPassword", "confirmPassword"] as const;
 
@@ -69,12 +71,14 @@ function focusFirstInvalid(form: HTMLFormElement, errors: FieldErrors): boolean 
 }
 
 type PasswordDialogProps = {
+  /** Then a code is asked for as well. */
+  twoFactorOn: boolean;
   onChanged: () => void;
   onClose: () => void;
 };
 
 /** The backend sets a new cookie for this session and ends the others. */
-export function PasswordDialog({ onChanged, onClose }: PasswordDialogProps) {
+export function PasswordDialog({ twoFactorOn, onChanged, onClose }: PasswordDialogProps) {
   const { expireSession } = useAuth();
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -83,6 +87,7 @@ export function PasswordDialog({ onChanged, onClose }: PasswordDialogProps) {
   // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
   const currentRef = useRef<HTMLInputElement>(null);
+  const stepUp = useStepUpCode(twoFactorOn);
   const formId = useId();
 
   function fieldProps(field: FieldName) {
@@ -112,12 +117,22 @@ export function PasswordDialog({ onChanged, onClose }: PasswordDialogProps) {
     const found = validate(values);
     setErrors(found);
     setFormError(null);
+    const codeInvalid = stepUp.check();
+    // In the order shown: the code comes right after the current password.
+    if (found.currentPassword) {
+      currentRef.current?.focus();
+      return;
+    }
+    if (codeInvalid) {
+      stepUp.focus();
+      return;
+    }
     if (focusFirstInvalid(form, found)) return;
 
     inFlight.current = true;
     setSubmitting(true);
     try {
-      await changePassword(values.currentPassword, values.newPassword);
+      await changePassword(values.currentPassword, values.newPassword, stepUp.sent());
     } catch (error) {
       inFlight.current = false;
       setSubmitting(false);
@@ -125,6 +140,7 @@ export function PasswordDialog({ onChanged, onClose }: PasswordDialogProps) {
         expireSession();
         return;
       }
+      if (stepUp.refused(error)) return;
       const rejected = fieldErrorsFrom(error);
       setErrors(rejected);
       if (!focusFirstInvalid(form, rejected)) {
@@ -170,6 +186,7 @@ export function PasswordDialog({ onChanged, onClose }: PasswordDialogProps) {
           autoComplete="current-password"
           {...fieldProps("currentPassword")}
         />
+        {stepUp.shown && <TwoFactorCodeField name="code" {...stepUp.fieldProps} />}
         <PasswordField
           label="New password"
           autoComplete="new-password"

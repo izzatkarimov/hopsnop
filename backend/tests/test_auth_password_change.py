@@ -243,6 +243,7 @@ def test_policy_is_the_one_registration_and_reset_use() -> None:
     assert set(schemas["ChangePasswordRequest"]["properties"]) == {
         "current_password",
         "new_password",
+        "code",
     }
 
 

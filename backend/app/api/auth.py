@@ -1,5 +1,5 @@
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
 from typing import Annotated, TypeVar
 
@@ -13,6 +13,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import JSONResponse
+from pydantic import SecretStr
 
 from app.api.deps import (
     ClientAddress,
@@ -168,7 +169,7 @@ def _failure_notice_is_due(db: DbSession, user_id: uuid.UUID) -> bool:
     return True
 
 
-def _code_refused(
+def code_refused(
     db: DbSession,
     error: auth_service.InvalidCodeError,
     user_id: uuid.UUID,
@@ -177,7 +178,7 @@ def _code_refused(
 ) -> JSONResponse:
     """Returned, not raised: an error's own response wouldn't run the background task."""
     if _failure_notice_is_due(db, user_id):
-        _send_security_notice(
+        send_security_notice(
             db,
             auth_service.address_of(db, user_id),
             email_sender.send_two_factor_failures,
@@ -190,7 +191,7 @@ def _code_refused(
     )
 
 
-def _send_security_notice(
+def send_security_notice(
     db: DbSession,
     email: str | None,
     send: Callable[..., None],
@@ -200,43 +201,55 @@ def _send_security_notice(
         background_tasks.add_task(send, to=email)
 
 
+def secret_or_none(value: SecretStr | None) -> str | None:
+    return None if value is None else value.get_secret_value()
+
+
 _Result = TypeVar("_Result")
 
 
-def _password_and_code_checked(
+def password_and_code_checked(
     db: DbSession,
     current: UserSession,
     address: str,
     check: Callable[[], _Result],
+    *,
+    with_code: bool = True,
+    kept_on_success: Sequence[rate_limit.Limit] = (),
 ) -> _Result:
     """Counted before any lock, as counting commits; each failure keeps its own count."""
     user_id = current.user_id
     password_limits = password_confirmation_limits(current)
-    code_limits = [
-        two_factor_account_limit(user_id),
-        _two_factor_address_limit(address),
-    ]
-    counted = rate_limit.count_all(db, [*password_limits, *code_limits])
+    # No code, no code counters: a full one mustn't block an account with it off.
+    code_limits = (
+        [two_factor_account_limit(user_id), _two_factor_address_limit(address)]
+        if with_code
+        else []
+    )
+    counted = rate_limit.count_all(
+        db, [*password_limits, *code_limits, *kept_on_success]
+    )
     password_places = counted[: len(password_limits)]
-    code_places = counted[len(password_limits) :]
+    code_places = counted[len(password_limits) : len(password_limits) + len(code_limits)]
+    kept_places = counted[len(password_limits) + len(code_limits) :]
     try:
         result = check()
     except auth_service.AccountNoLongerExistsError:
         # Account removed meanwhile, counters included; don't leave new counts behind.
         rate_limit.uncount_all(db, code_places[1:])
-        rate_limit.forget(db, [*password_limits, code_limits[0]])
+        rate_limit.forget(db, [*password_limits, *code_limits[:1], *kept_on_success])
         raise
     except auth_service.WrongCurrentPasswordError:
-        rate_limit.uncount_all(db, code_places)
+        rate_limit.uncount_all(db, [*code_places, *kept_places])
         raise
     except auth_service.InvalidCodeError:
-        rate_limit.uncount_all(db, password_places)
+        rate_limit.uncount_all(db, [*password_places, *kept_places])
         raise
     except auth_service.AuthError:
         # Neither was a guess: the password was right and no code was looked at.
         rate_limit.uncount_all(db, counted)
         raise
-    rate_limit.uncount_all(db, counted)
+    rate_limit.uncount_all(db, [*password_places, *code_places])
     return result
 
 
@@ -371,10 +384,10 @@ def login_two_factor(
         rate_limit.uncount_all(db, [account_place])
         raise
     except auth_service.InvalidCodeError as error:
-        return _code_refused(db, error, user_id, email_sender, background_tasks)
+        return code_refused(db, error, user_id, email_sender, background_tasks)
     rate_limit.uncount_all(db, [address_place, account_place])
     if completed.used_recovery_code:
-        _send_security_notice(
+        send_security_notice(
             db, completed.email, email_sender.send_recovery_code_used, background_tasks
         )
     # The account may have gone since the commit; no cookie for a session that's gone.
@@ -422,7 +435,7 @@ def confirm_two_factor(
     """Turns it on; the recovery codes are shown this once. Other sessions end."""
     user_id = current.user_id
     try:
-        email, recovery_codes = _password_and_code_checked(
+        email, recovery_codes = password_and_code_checked(
             db,
             current,
             address,
@@ -434,8 +447,8 @@ def confirm_two_factor(
             ),
         )
     except auth_service.InvalidCodeError as error:
-        return _code_refused(db, error, user_id, email_sender, background_tasks)
-    _send_security_notice(
+        return code_refused(db, error, user_id, email_sender, background_tasks)
+    send_security_notice(
         db, email, email_sender.send_two_factor_enabled, background_tasks
     )
     return RecoveryCodesResponse(recovery_codes=recovery_codes)
@@ -454,7 +467,7 @@ def replace_recovery_codes(
     """A new set voids the old one; other sessions end."""
     user_id = current.user_id
     try:
-        recovery_codes = _password_and_code_checked(
+        recovery_codes = password_and_code_checked(
             db,
             current,
             address,
@@ -466,7 +479,7 @@ def replace_recovery_codes(
             ),
         )
     except auth_service.InvalidCodeError as error:
-        return _code_refused(db, error, user_id, email_sender, background_tasks)
+        return code_refused(db, error, user_id, email_sender, background_tasks)
     return RecoveryCodesResponse(recovery_codes=recovery_codes)
 
 
@@ -483,7 +496,7 @@ def disable_two_factor(
     """Removes the secret, the recovery codes and open challenges; other sessions end."""
     user_id = current.user_id
     try:
-        email = _password_and_code_checked(
+        email = password_and_code_checked(
             db,
             current,
             address,
@@ -495,8 +508,8 @@ def disable_two_factor(
             ),
         )
     except auth_service.InvalidCodeError as error:
-        return _code_refused(db, error, user_id, email_sender, background_tasks)
-    _send_security_notice(
+        return code_refused(db, error, user_id, email_sender, background_tasks)
+    send_security_notice(
         db, email, email_sender.send_two_factor_disabled, background_tasks
     )
     return MessageResponse(message="Two-factor login is off.")
@@ -608,10 +621,13 @@ def change_password(
     current: CurrentSession,
     # Only enforces verification; the user comes from the session.
     _verified: VerifiedUser,
+    address: ClientAddress,
     response: Response,
     db: DbSession,
-) -> MessageResponse:
-    """Needs the current password; other sessions end, this one gets a new cookie."""
+    email_sender: EmailSenderDep,
+    background_tasks: BackgroundTasks,
+) -> MessageResponse | JSONResponse:
+    """Needs the current password, and a code if it's on; other sessions end."""
     # Before counting, like the schema's checks: a refused password costs no attempt.
     auth_service.check_new_password(
         auth_service.account_of(current),
@@ -621,25 +637,32 @@ def change_password(
     # Read first: counting commits and expires this; the session may be gone by then.
     remaining = current.expires_at - datetime.now(timezone.utc)
     user_id = current.user_id
-    limits = password_confirmation_limits(current)
-    counted = rate_limit.count_all(db, limits)
+    code = secret_or_none(data.code)
     try:
-        raw_token = auth_service.change_password(
+        changed = password_and_code_checked(
             db,
             current,
-            current_password=data.current_password.get_secret_value(),
-            new_password=data.new_password.get_secret_value(),
+            address,
+            lambda: auth_service.change_password(
+                db,
+                current,
+                current_password=data.current_password.get_secret_value(),
+                new_password=data.new_password.get_secret_value(),
+                code=code,
+            ),
+            with_code=code is not None,
         )
-    except auth_service.AccountNoLongerExistsError:
-        # Account removed meanwhile, counter included; don't leave new counts behind.
-        rate_limit.forget(db, limits)
-        raise
-    rate_limit.uncount_all(db, counted)
+    except auth_service.InvalidCodeError as error:
+        return code_refused(db, error, user_id, email_sender, background_tasks)
     # Whoever filled it had the old password; the owner mustn't wait out their window.
     rate_limit.forget(db, [two_factor_account_limit(user_id)])
+    if changed.used_recovery_code:
+        send_security_notice(
+            db, changed.email, email_sender.send_recovery_code_used, background_tasks
+        )
     # The session keeps the time it had left, not a new lifetime.
     _set_session_cookie(
-        response, raw_token, max_age=max(1, int(remaining.total_seconds()))
+        response, changed.raw_token, max_age=max(1, int(remaining.total_seconds()))
     )
     return MessageResponse(message="Password has been changed.")
 
@@ -667,24 +690,39 @@ def _counters_named_after(
     return limits
 
 
-@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/delete-account", status_code=status.HTTP_204_NO_CONTENT, response_model=None
+)
 def delete_account(
     data: DeleteAccountRequest,
     current: CurrentSession,
     address: ClientAddress,
     response: Response,
     db: DbSession,
-) -> None:
-    """Permanent; needs the password. A post with replies stays as an empty place."""
+    email_sender: EmailSenderDep,
+    background_tasks: BackgroundTasks,
+) -> JSONResponse | None:
+    """Permanent; needs the password, and a code if it's on. Replies keep an empty place."""
     # Worked out while the account can still be read.
     to_forget = _counters_named_after(current, address)
-    rate_limit.count_all(db, password_confirmation_limits(current))
-    auth_service.delete_account(
-        db, current, password=data.password.get_secret_value()
-    )
+    user_id = current.user_id
+    code = secret_or_none(data.code)
+    try:
+        password_and_code_checked(
+            db,
+            current,
+            address,
+            lambda: auth_service.delete_account(
+                db, current, password=data.password.get_secret_value(), code=code
+            ),
+            with_code=code is not None,
+        )
+    except auth_service.InvalidCodeError as error:
+        return code_refused(db, error, user_id, email_sender, background_tasks)
     # A name's next owner must not inherit its counters.
     rate_limit.forget(db, to_forget)
     _clear_session_cookie(response)
+    return None
 
 
 @router.get("/sessions", response_model=list[SessionResponse])

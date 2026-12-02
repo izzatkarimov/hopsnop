@@ -254,7 +254,7 @@ export interface paths {
         put?: never;
         /**
          * Change Password
-         * @description Needs the current password; other sessions end, this one gets a new cookie.
+         * @description Needs the current password, and a code if it's on; other sessions end.
          */
         post: operations["change_password_auth_change_password_post"];
         delete?: never;
@@ -274,7 +274,7 @@ export interface paths {
         put?: never;
         /**
          * Delete Account
-         * @description Permanent; needs the password. A post with replies stays as an empty place.
+         * @description Permanent; needs the password, and a code if it's on. Replies keep an empty place.
          */
         post: operations["delete_account_auth_delete_account_post"];
         delete?: never;
@@ -390,7 +390,7 @@ export interface paths {
         put?: never;
         /**
          * Export My Data
-         * @description ZIP of data and pictures; needs the password; not a snapshot of one moment.
+         * @description Password, and a code if it's on; a ZIP, not a snapshot of one moment.
          */
         post: operations["export_my_data_users_me_export_post"];
         delete?: never;
@@ -871,6 +871,8 @@ export interface components {
              * Format: password
              */
             new_password: string;
+            /** Code */
+            code?: string | null;
         };
         /** CreatePostRequest */
         CreatePostRequest: {
@@ -887,7 +889,7 @@ export interface components {
         };
         /**
          * DeleteAccountRequest
-         * @description Only the password: the session says which account.
+         * @description The password, and a code if it's on: the session says which account.
          */
         DeleteAccountRequest: {
             /**
@@ -895,10 +897,12 @@ export interface components {
              * Format: password
              */
             password: string;
+            /** Code */
+            code?: string | null;
         };
         /**
          * ExportRequest
-         * @description Only the password: the session says whose data.
+         * @description The password, and a code if it's on: the session says whose data.
          */
         ExportRequest: {
             /**
@@ -906,6 +910,8 @@ export interface components {
              * Format: password
              */
             password: string;
+            /** Code */
+            code?: string | null;
         };
         /** FollowResponse */
         FollowResponse: {

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session, aliased
 
+from app.core import two_factor as two_factor_codes
 from app.core.config import settings
 from app.core.security import PASSWORD_MAX_LENGTH, hash_password, hash_token
 from app.db.base import Base
@@ -62,12 +63,19 @@ FOREIGN_ORIGIN = "https://evil.example"
 ADDRESS = "testclient"
 STORY = object()
 HOUR = timedelta(hours=1)
+WORLD_CODE = "ABCD-EFGH-JKMN-PQRS"
 # Tests share one password hash; one whose hash is searched for needs its own.
 OWN_HASH = hash_password(PASSWORD)
 
 
-def remove(client: TestClient, password: object = PASSWORD, **kwargs: object):
-    return client.post("/auth/delete-account", json={"password": password}, **kwargs)
+def remove(
+    client: TestClient,
+    password: object = PASSWORD,
+    code: str | None = None,
+    **kwargs: object,
+):
+    body = {"password": password} | ({} if code is None else {"code": code})
+    return client.post("/auth/delete-account", json=body, **kwargs)
 
 
 def count(session: Session, model: type, *conditions: object) -> int:
@@ -233,6 +241,8 @@ class World:
     alice: User
     bob: User
     carol: User
+    # Set once two-factor login is on: a recovery code that deletion can use.
+    code: str | None = None
 
     def post(self, author: User, text: str, parent: Post | None = None) -> Post:
         return add_post(self.session, author, text, parent=parent)
@@ -402,6 +412,7 @@ def queued_emails(world: World) -> None:
 
 def two_factor_login(world: World) -> None:
     now = datetime.now(timezone.utc)
+    world.code = WORLD_CODE
     user_id = world.alice.id
     world.add(
         TwoFactorCredential(
@@ -411,6 +422,10 @@ def two_factor_login(world: World) -> None:
             created_at=now,
         ),
         RecoveryCode(user_id=user_id, code_hash="a recovery code's hash"),
+        RecoveryCode(
+            user_id=user_id,
+            code_hash=two_factor_codes.recovery_code_hash(user_id, WORLD_CODE),
+        ),
         LoginChallenge(
             user_id=user_id,
             token_hash="a login challenge's hash",
@@ -453,7 +468,7 @@ def test_nothing_of_a_deleted_account_is_left_anywhere(
     assert user_row(session, traces.user_id) is not None
     assert what_is_left_of(session, user_id=traces.user_id, texts=traces.texts)
 
-    response = remove(alice_client)
+    response = remove(alice_client, code=world.code)
 
     assert response.status_code == 204
     assert_nothing_left(session, traces)
@@ -469,7 +484,7 @@ def test_nothing_of_anybody_else_is_touched(
     before = others(session, alice_id)
     assert before["users"]
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     assert others(session, alice_id) == before
 
@@ -505,7 +520,7 @@ def test_check_fails_for_a_deletion_that_leaves_more_than_it_has_to(
     # A deletion that doesn't clear away the posts nothing answers.
     monkeypatch.setattr(erasure, "prune_tombstones", lambda db, post_ids: 0)
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     with pytest.raises(AssertionError, match="a tombstone nobody needs"):
         assert_nothing_left(session, traces)
@@ -624,15 +639,16 @@ def test_whose_account_it_is_cannot_be_said_by_the_request(
     assert user_row(session, alice_id) is None
 
 
-def test_endpoint_takes_a_password_and_nothing_else() -> None:
+def test_endpoint_takes_a_password_and_a_code_and_nothing_else() -> None:
     operation = app.openapi()["paths"]["/auth/delete-account"]
     body = app.openapi()["components"]["schemas"]["DeleteAccountRequest"]
 
     assert list(operation) == ["post"]
     assert "parameters" not in operation["post"]
-    assert list(body["properties"]) == ["password"]
+    assert list(body["properties"]) == ["password", "code"]
     assert body["required"] == ["password"]
     assert body["properties"]["password"]["writeOnly"] is True
+    assert body["properties"]["code"]["anyOf"][0]["writeOnly"] is True
     assert "204" in operation["post"]["responses"]
 
 
@@ -932,7 +948,7 @@ def test_posts_that_nothing_answers_are_removed_with_what_was_on_them(
     )
     post_id = post.id
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     assert stored_post(session, post_id) is None
     assert count(session, Post) == count(session, Like) == count(session, Repost) == 0
@@ -952,7 +968,7 @@ def test_post_that_was_answered_leaves_its_place_in_the_thread_and_no_more(
     before = stored_post(session, answered.id)
     root_id, reply_id = root.id, reply.id
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     left = stored_post(session, before["id"])
     assert left["author_id"] is None
@@ -982,7 +998,7 @@ def test_replies_of_others_stay_where_they_were(
     further = world.post(world.carol, "Carol answered Bob", reply)
     asked_id, reply_id, further_id = str(asked.id), str(reply.id), str(further.id)
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     read = bob_client.get(f"/posts/{reply_id}")
     assert read.status_code == 200
@@ -1018,7 +1034,7 @@ def test_thread_the_two_took_turns_in_keeps_exactly_what_the_other_wrote(
         parent = world.post(author, f"{author.username} at depth {depth}", parent)
         chain.append(parent.id)
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     stored = [stored_post(session, post_id) for post_id in chain]
     assert stored[40] is None
@@ -1037,7 +1053,7 @@ def test_thread_that_was_the_accounts_alone_is_removed_from_top_to_bottom(
     for depth in range(60):
         parent = world.post(world.alice, f"Alice alone at depth {depth}", parent)
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     assert count(world.session, Post) == 0
 
@@ -1054,7 +1070,7 @@ def test_tombstones_that_only_the_account_kept_are_removed_with_it(
     kept = world.post(world.carol, "Carol under the same one", shared)
     shared_id, kept_id = shared.id, kept.id
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     assert [row["id"] for row in tombstones(session)] == [shared_id]
     assert stored_post(session, kept_id)["parent_post_id"] == shared_id
@@ -1069,7 +1085,7 @@ def test_stories_are_removed_with_the_record_of_who_viewed_them(
     stories_and_views(world)
     assert count(session, Story) == 3 and count(session, StoryView) == 5
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     [left] = session.execute(select(Story.author_id, Story.caption)).all()
     assert tuple(left) == (world.bob.id, "Bob's caption")
@@ -1085,7 +1101,7 @@ def test_likes_and_reposts_are_removed_in_both_directions(
     likes_and_reposts(world)
     of_bob = session.scalar(select(Post.id).where(Post.content == "Bob's post"))
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     read = bob_client.get(f"/posts/{of_bob}").json()
     assert (read["like_count"], read["repost_count"]) == (1, 1)
@@ -1105,7 +1121,7 @@ def test_follows_are_removed_in_both_directions(
     assert bob_client.get("/users/me").json()["followers_count"] == 1
     assert bob_client.get("/users/me").json()["following_count"] == 2
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     assert session.execute(select(Follow.follower_id, Follow.following_id)).all() == [
         (world.bob.id, world.carol.id)
@@ -1122,7 +1138,7 @@ def test_account_is_gone_for_everyone(
 ) -> None:
     world.post(world.alice, "Alice wrote this")
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     for reader in (client, bob_client):
         for path in (
@@ -1158,7 +1174,7 @@ def test_its_cookie_opens_nothing_any_more(
 ) -> None:
     token = session_token(alice_client)
     of_bob = world.post(world.bob, "Bob's post").id
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
     stale = make_client()
     plant_session_cookie(stale, token)
 
@@ -1269,7 +1285,7 @@ def test_whoever_takes_the_name_next_inherits_nothing(
     everything(world)
     alice_id = world.alice.id
     old_token = session_token(alice_client)
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
     tombstone_ids = sorted(str(row["id"]) for row in tombstones(session))
     assert tombstone_ids
 
@@ -1494,7 +1510,7 @@ def test_everything_is_locked_and_removed_in_the_one_order(
     everything(world)
     statements.clear()
 
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
 
     in_order = [
         statements.first("INSERT INTO rate_limits"),
@@ -1556,6 +1572,10 @@ def test_deletion_takes_the_same_statements_however_much_there_is_to_delete(
     assert len(small) < 25
 
 
+def without_counters(counts: dict[str, int]) -> dict[str, int]:
+    return {table: n for table, n in counts.items() if table != "rate_limits"}
+
+
 def test_deletion_is_all_or_nothing(
     alice_client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1574,14 +1594,15 @@ def test_deletion_is_all_or_nothing(
 
     monkeypatch.setattr(erasure, "delete", fail_at_the_account)
     with pytest.raises(RuntimeError):
-        remove(alice_client)
+        remove(alice_client, code=world.code)
 
-    assert row_counts(session) == before
+    # Attempts are counted, and committed, before anything is checked.
+    assert without_counters(row_counts(session)) == without_counters(before)
     assert count(session, Post, Post.author_id == traces.user_id) == hers_before
     assert tombstones(session) == tombstones_before
     assert alice_client.get("/auth/me").status_code == 200
     monkeypatch.setattr(erasure, "delete", remove_rows)
-    assert remove(alice_client).status_code == 204
+    assert remove(alice_client, code=world.code).status_code == 204
     assert_nothing_left(session, traces)
 
 

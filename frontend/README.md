@@ -220,7 +220,12 @@ style, so the CSP needed no change.
 - **Log out** is here too, because the sidebar, and its button, isn't shown on
   phones. It doesn't depend on the list loading.
 - **Password, data and deletion** each ask for the password in a dialog, which
-  forgets it when it closes. The download is a ZIP, saved from memory.
+  forgets it when it closes. With two-factor login on, they ask for a code too,
+  in the field the login step uses (`TwoFactorCodeField`, which takes a recovery
+  code as well); if it was turned on elsewhere since the page loaded, the field
+  appears once the API asks for it (`use-step-up-code.ts`). A wrong password
+  stays on the password field and a wrong code on the code field. The download
+  is a ZIP, saved from memory.
 - **Deleting the account** lists what goes, and what doesn't: replies by others
   stay under a placeholder, the username becomes available, and copies in
   backups last as long as those backups.

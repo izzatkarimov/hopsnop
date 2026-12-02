@@ -209,8 +209,8 @@ nothing for frontend JavaScript to store.
 | `GET /auth/me` | The authenticated user |
 | `POST /auth/forgot-password` | Send a password reset link |
 | `POST /auth/reset-password` | Redeem a reset token and set a new password |
-| `POST /auth/change-password` | Set a new password, knowing the current one |
-| `POST /auth/delete-account` | Remove the account and everything of it, knowing the password |
+| `POST /auth/change-password` | Set a new password, knowing the current one (and a code, with two-factor login on) |
+| `POST /auth/delete-account` | Remove the account and everything of it, knowing the password (and a code, with two-factor login on) |
 | `GET /auth/sessions` | The user's active sessions |
 | `DELETE /auth/sessions/{id}` | Revoke one of the user's sessions |
 | `POST /auth/sessions/revoke-others` | Revoke every session except the current one |
@@ -282,8 +282,9 @@ much longer list adds little, because online guessing is already
 [limited](#rate-limiting).
 
 `POST /auth/change-password` takes `current_password` and `new_password` from
-a signed-in, verified user. A wrong current password is a `400`, and such
-failures are limited per account like failed logins. On success:
+a signed-in, verified user, and a `code` as well while
+[two-factor login](#two-factor-login) is on. A wrong current password is a
+`400`, and such failures are limited per account like failed logins. On success:
 
 - the new password is hashed afresh and the old one stops working;
 - every other session of the user is revoked;
@@ -371,13 +372,37 @@ two apart.
 Losing `TWO_FACTOR_KEY` loses every secret and recovery code; there is no key
 rotation.
 
-**Recovery codes** each work once in place of a code at login and to turn it off.
+**Recovery codes** each work once in place of a code at login, to turn it off, and to
+confirm the actions below.
 `POST /auth/two-factor/recovery-codes` (password and a code from the app) replaces
 all of them. `POST /auth/two-factor/disable` (password and a code from the app or a
 recovery code) removes the secret, the recovery codes and any open challenge.
 
 **Sessions.** Turning it on or off and replacing the codes end the account's other
 sessions and keep the current one, under the same token.
+
+**Confirming it's you.** While it is on, a password change, a data export and
+deleting the account take a `code` as well as the password: from the app, or a
+recovery code. While it is off they take the password alone, as before, and a code
+sent anyway is ignored. Turning it off and replacing the recovery codes always
+needed both.
+
+1. The password first. A wrong one is `400 Current password is incorrect.` whatever
+   the code, and no code is looked at or counted.
+2. Then, with the account's row locked, the code. None is
+   `400 Two-factor code required.`; a wrong or already used one is `400 Invalid code.`,
+   counted with every other wrong code, and a full count emails the owner as at
+   login. The lock makes a code work once, even when two requests bring it at
+   the same moment, and a code from the app that was used here can't then be used to
+   log in, nor the other way round.
+3. A code is used up only by an action that is done: a new password refused by the
+   policy, an export refused for its limit, or any failure on the way leaves it
+   unused.
+
+A recovery code used for a password change or an export emails the owner, as at
+login. Used to delete the account it does not: the address is erased with
+everything else. What happens to sessions is unchanged: an export leaves them as
+they are, a password change ends the others, and a deletion ends them all.
 
 **A password reset never turns it off**: login still asks for a code afterwards,
 and losing the phone is what recovery codes are for. A reset ends every session,
@@ -388,17 +413,17 @@ owner does not wait out a window filled by whoever had the old password.
 **Guessing a code.** Three codes in a million are valid at a time, and an account
 gets `TWO_FACTOR_FAILURES_PER_ACCOUNT` (5) wrong codes per window, shared by every
 check, from any number of addresses: 480 a day, or 0.14% a day, 4.2% in 30 days and
-41% in a year of trying without a stop. It takes the right password to try at all,
-a new Argon2 login every 3 wrong codes, and the owner is emailed when the count
-fills. One address gets `TWO_FACTOR_FAILURES_PER_IP` (30) across accounts: 2,880 a
-day, or 0.86% a day of hitting any one of them. A full count refuses a right code
-too, so someone with the password can keep the owner out until the password is
-changed.
+41% in a year of trying without a stop. It takes the right password to try at all
+(at login, a new Argon2 login every 3 wrong codes; for the actions above, a session
+too), and the owner is emailed when the count fills. One address gets
+`TWO_FACTOR_FAILURES_PER_IP` (30) across accounts: 2,880 a day, or 0.86% a day of
+hitting any one of them. A full count refuses a right code too, so someone with the
+password can keep the owner out until the window ends or the password is reset by
+email. A password change needs a code as well, so it waits for the window too; a
+reset clears the count.
 
 **What stays open.**
 
-- Other password-confirmed actions do not ask for a code: a stolen session and the
-  password can still change the password, export the data or delete the account.
 - A code can be phished and relayed within its step. TOTP does not stop that.
 - The key is in the application's environment, so encryption protects against a
   copy of the database, not against someone on the server.
@@ -410,14 +435,14 @@ for good. There is no grace period and nothing to undo it with.
 
 | | |
 | --- | --- |
-| Body | `{"password": "..."}`, the current password. Nothing in the request says whose account it is: it is the session's |
+| Body | `{"password": "...", "code": "..."}`: the current password, and with [two-factor login](#two-factor-login) on a code. Nothing in the request says whose account it is: it is the session's |
 | Needs | A session. A verified email address is not required to leave |
 | `204` | Removed. No body; the session cookie is cleared |
-| `400` | Wrong password (`Current password is incorrect.`), or the password was changed or reset while the request was under way |
+| `400` | Wrong password (`Current password is incorrect.`), or the password was changed or reset while the request was under way; with two-factor login on, no code (`Two-factor code required.`) or a wrong one (`Invalid code.`) |
 | `401` | No session, or the account was removed while the request was under way |
 | `403` | Sent from another site |
 | `422` | No usable password in the body |
-| `429` | Too many wrong passwords for this account, see [rate limiting](#rate-limiting) |
+| `429` | Too many wrong passwords, or wrong codes, for this account, see [rate limiting](#rate-limiting) |
 
 **What is removed.** Everything that is the account's, in one transaction,
 all of it or none of it:
@@ -653,7 +678,7 @@ below). The header is exposed to the frontend
 | | failures | identifier | `LOGIN_FAILURES_PER_IDENTIFIER` | 20 |
 | | failures | address | `LOGIN_FAILURES_PER_IP` | 30 |
 | `POST /auth/change-password`, `/auth/delete-account`, `/users/me/export`, `/auth/two-factor/start`, `/confirm`, `/recovery-codes`, `/disable` | failures | account | `PASSWORD_CONFIRMATION_FAILURES` | 5 together |
-| `POST /auth/login/two-factor`, `/auth/two-factor/confirm`, `/recovery-codes`, `/disable` | wrong codes | account | `TWO_FACTOR_FAILURES_PER_ACCOUNT` | 5 together |
+| `POST /auth/login/two-factor`, `/auth/two-factor/confirm`, `/recovery-codes`, `/disable`; `/auth/change-password`, `/auth/delete-account`, `/users/me/export` when a code is sent | wrong codes | account | `TWO_FACTOR_FAILURES_PER_ACCOUNT` | 5 together |
 | | wrong codes | address | `TWO_FACTOR_FAILURES_PER_IP` | 30 together |
 | | notices when that account's count fills, silently | account | `TWO_FACTOR_FAILURE_NOTICES_PER_ACCOUNT` | 1 |
 | `POST /users/me/export` | exports | account | `DATA_EXPORTS_PER_ACCOUNT` | 3 |
@@ -905,7 +930,7 @@ curl -X POST localhost:8000/auth/verify-email \
 | `PATCH /users/me` | authenticated | Change the caller's own profile |
 | `PUT /users/me/avatar` | verified | Upload the caller's picture, see [Pictures](#pictures) |
 | `DELETE /users/me/avatar` | authenticated | Remove the caller's picture |
-| `POST /users/me/export` | authenticated, with the password | Everything of the caller's own, see [Data export](#data-export) |
+| `POST /users/me/export` | authenticated, with the password (and a code, with two-factor login on) | Everything of the caller's own, see [Data export](#data-export) |
 | `GET /users/{username}` | public | Anyone's public profile |
 | `GET /users/{username}/avatar/{avatar_id}` | public | Their current picture |
 
@@ -1698,14 +1723,14 @@ it names.
 
 | | |
 | --- | --- |
-| Body | `{"password": "..."}`, the current password. Nothing in the request says whose data it is: it is the session's |
+| Body | `{"password": "...", "code": "..."}`: the current password, and with [two-factor login](#two-factor-login) on a code. Nothing in the request says whose data it is: it is the session's |
 | Needs | A session. A verified email address is not required |
 | `200` | The archive (`application/zip`), with `Content-Disposition: attachment; filename="hopsnop-export-<username>-<date>.zip"` and `Cache-Control: no-store` |
-| `400` | Wrong password (`Current password is incorrect.`), or the password was changed or reset while the request was under way |
+| `400` | Wrong password (`Current password is incorrect.`), or the password was changed or reset while the request was under way; with two-factor login on, no code (`Two-factor code required.`) or a wrong one (`Invalid code.`) |
 | `401` | No session, or the account was removed while the request was under way |
 | `403` | Sent from another site |
 | `422` | No usable password in the body |
-| `429` | Too many wrong passwords for this account, or too many exports of it, see below |
+| `429` | Too many wrong passwords or codes for this account, or too many exports of it, see below |
 
 It is a `POST` because it takes a password, which belongs in a body and not
 in a URL, and because a link alone must not be enough to fetch an account's
@@ -1880,14 +1905,17 @@ Two counters, both per account and both within the window of
 A request takes a place in both or in neither. A wrong password is not
 counted as an export, and an export that is refused for the limit is not
 counted as a wrong password, so neither limit can be used to exhaust the
-other.
+other. A request with a code also counts it in the two counters of wrong
+codes ([two-factor login](#two-factor-login)); a wrong code is not counted as an
+export or a wrong password either.
 
 ### How it is made
 
-`app/services/export.py`: after the lock, ten statements read the ten parts,
+`app/services/export.py`: after the lock and the code check, ten statements read the ten parts,
 each naming the columns it reads and each ordered by the database. The number
-of statements does not depend on how much the account holds (17 for the whole
-request, the session lookup and the counters included); there is no query per
+of statements does not depend on how much the account holds (18 for the whole
+request, the session lookup, the counters and the look at two-factor login
+included; a code adds its counters and the write that uses it up); there is no query per
 post, per story or per follower. The views of the stories are counted inside
 the statement that reads the stories. The pictures are read from the store
 after that, one file each, and the archive is put together in memory.

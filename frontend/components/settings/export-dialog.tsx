@@ -4,12 +4,14 @@ import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PasswordField } from "@/components/auth/password-field";
+import { TwoFactorCodeField } from "@/components/auth/two-factor-code-field";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { IconDownload } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import { isWrongCurrentPasswordError } from "@/lib/auth";
+import { useStepUpCode } from "./use-step-up-code";
 import { downloadAccountExport } from "@/lib/export";
 import type { AccountExportFile } from "@/lib/export";
 import { saveFile } from "@/lib/save-file";
@@ -25,12 +27,14 @@ const CONTENTS = [
 ];
 
 type ExportDialogProps = {
+  /** Then a code is asked for as well. */
+  twoFactorOn: boolean;
   onSaved: (filename: string) => void;
   onClose: () => void;
 };
 
 /** Password held only while typed; the export only in memory until saved. */
-export function ExportDialog({ onSaved, onClose }: ExportDialogProps) {
+export function ExportDialog({ twoFactorOn, onSaved, onClose }: ExportDialogProps) {
   const { expireSession } = useAuth();
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -39,6 +43,7 @@ export function ExportDialog({ onSaved, onClose }: ExportDialogProps) {
   // A ref: `submitting` only changes on the next render.
   const inFlight = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const stepUp = useStepUpCode(twoFactorOn);
   const formId = useId();
 
   function showPasswordError(message: string) {
@@ -51,18 +56,24 @@ export function ExportDialog({ onSaved, onClose }: ExportDialogProps) {
     if (inFlight.current) return;
 
     setFormError(null);
-    if (password === "") {
-      showPasswordError("Enter your password.");
+    const missingPassword = password === "";
+    setPasswordError(missingPassword ? "Enter your password." : null);
+    const codeInvalid = stepUp.check();
+    if (missingPassword) {
+      passwordRef.current?.focus();
       return;
     }
-    setPasswordError(null);
+    if (codeInvalid) {
+      stepUp.focus();
+      return;
+    }
 
     inFlight.current = true;
     setSubmitting(true);
     let file: AccountExportFile;
     try {
       // Sent exactly as typed.
-      file = await downloadAccountExport(password);
+      file = await downloadAccountExport(password, stepUp.sent());
     } catch (error) {
       inFlight.current = false;
       setSubmitting(false);
@@ -70,6 +81,7 @@ export function ExportDialog({ onSaved, onClose }: ExportDialogProps) {
         expireSession();
         return;
       }
+      if (stepUp.refused(error)) return;
       const rejected = isWrongCurrentPasswordError(error)
         ? "Your password is incorrect."
         : isApiError(error) && error.kind === "validation"
@@ -142,6 +154,7 @@ export function ExportDialog({ onSaved, onClose }: ExportDialogProps) {
           autoComplete="current-password"
           required
         />
+        {stepUp.shown && <TwoFactorCodeField name="exportCode" {...stepUp.fieldProps} />}
       </form>
     </Dialog>
   );

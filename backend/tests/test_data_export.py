@@ -3,6 +3,7 @@ import json
 import re
 import uuid
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -59,6 +60,7 @@ FOREIGN_ORIGIN = "https://evil.example"
 NOW = datetime(2026, 10, 9, 12, 0, 0, 123456, tzinfo=timezone.utc)
 DAY = datetime(2026, 3, 1, 8, 0, 0, tzinfo=timezone.utc)
 HOUR = timedelta(hours=1)
+ALICE_SECRET = b"s" * 20
 COLLECTIONS = [
     "sessions",
     "posts",
@@ -72,10 +74,14 @@ COLLECTIONS = [
 TIMESTAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z")
 
 
-def export(client: TestClient, password: object = PASSWORD, **kwargs: object):
-    return ExportAnswer(
-        client.post("/users/me/export", json={"password": password}, **kwargs)
-    )
+def export(
+    client: TestClient,
+    password: object = PASSWORD,
+    code: str | None = None,
+    **kwargs: object,
+):
+    body = {"password": password} | ({} if code is None else {"code": code})
+    return ExportAnswer(client.post("/users/me/export", json=body, **kwargs))
 
 
 def at(minutes: int) -> datetime:
@@ -129,6 +135,8 @@ class Library:
     expected: dict
     tombstone_of_alice: Post
     tombstone_of_bob: Post
+    # Alice has two-factor login on: each export takes a code.
+    code: Callable[[], str]
 
 
 def a_session(user: User, created: datetime, **state: datetime) -> UserSession:
@@ -153,7 +161,12 @@ def a_link(model: type, user: User, created: datetime, **state: datetime) -> obj
 
 @pytest.fixture
 def library(
-    session: Session, alice_client: TestClient, alice_account: User, bob_account: User
+    session: Session,
+    alice_client: TestClient,
+    alice_account: User,
+    bob_account: User,
+    clock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Library:
     alice, bob = alice_account, bob_account
     alice.display_name = "Alice Liddell"
@@ -177,9 +190,9 @@ def library(
     add(
         TwoFactorCredential(
             user_id=alice.id,
-            secret_ciphertext=two_factor_codes.encrypt_secret(b"s" * 20, alice.id),
+            secret_ciphertext=two_factor_codes.encrypt_secret(ALICE_SECRET, alice.id),
             enabled_at=NOW - HOUR,
-            last_used_step=98765432,
+            last_used_step=two_factor_codes.step_at(NOW),
             created_at=NOW - 2 * HOUR,
         ),
         # What another account has set up, half way.
@@ -373,15 +386,30 @@ def library(
         "stories": [story_entry(expired, 2), story_entry(shown, 1)],
         "story_views": [{"story_id": str(of_bobs.id), "viewed_at": stamp(at(46))}],
     }
+    monkeypatch.setattr(auth_service, "_now", clock)
+
+    def code() -> str:
+        # A step on, as a person would wait for the next code.
+        clock.advance(seconds=two_factor_codes.STEP_SECONDS)
+        return two_factor_codes.hotp(ALICE_SECRET, two_factor_codes.step_at(clock.now))
+
     return Library(
-        alice, bob, carol, dave, erin, expected, tombstone_of_alice, tombstone_of_bob
+        alice,
+        bob,
+        carol,
+        dave,
+        erin,
+        expected,
+        tombstone_of_alice,
+        tombstone_of_bob,
+        code,
     )
 
 
 def test_export_of_an_account_with_everything_is_exactly_this_document(
     alice_client: TestClient, library: Library
 ) -> None:
-    response = export(alice_client)
+    response = export(alice_client, code=library.code())
 
     assert response.status_code == 200
     assert response.json() == library.expected
@@ -434,7 +462,7 @@ def test_export_of_an_account_with_nothing_has_every_part_and_no_entries(
 def test_parts_and_fields_come_in_the_documented_order(
     alice_client: TestClient, library: Library
 ) -> None:
-    document = export(alice_client).json()
+    document = export(alice_client, code=library.code()).json()
 
     assert list(document) == [
         "export_version",
@@ -465,7 +493,7 @@ def test_parts_and_fields_come_in_the_documented_order(
 def test_two_exports_of_the_same_data_are_the_same_document(
     alice_client: TestClient, library: Library
 ) -> None:
-    first, second = export(alice_client), export(alice_client)
+    first, second = export(alice_client, code=library.code()), export(alice_client, code=library.code())
 
     assert first.status_code == second.status_code == 200
     assert first.content == second.content
@@ -482,7 +510,7 @@ def moments_in(payload: object, key: str = "") -> list[object]:
 def test_every_moment_is_written_the_same_way(
     alice_client: TestClient, library: Library
 ) -> None:
-    moments = moments_in(export(alice_client).json())
+    moments = moments_in(export(alice_client, code=library.code()).json())
 
     assert len(moments) > 40
     for moment in moments:
@@ -525,7 +553,7 @@ def test_moment_is_written_in_utc_whatever_zone_it_was_given_in(
 def test_account_is_the_profile_and_what_only_its_owner_is_told(
     alice_client: TestClient, library: Library
 ) -> None:
-    account = export(alice_client).json()["account"]
+    account = export(alice_client, code=library.code()).json()["account"]
 
     profile = alice_client.get("/users/me").json()
     for field in ("id", "username", "email", "display_name", "bio"):
@@ -539,7 +567,7 @@ def test_account_is_the_profile_and_what_only_its_owner_is_told(
 def test_sessions_are_told_by_their_times_and_never_by_an_id(
     alice_client: TestClient, session: Session, library: Library
 ) -> None:
-    sessions = export(alice_client).json()["sessions"]
+    sessions = export(alice_client, code=library.code()).json()["sessions"]
 
     ids = session.scalars(
         select(UserSession.id).where(UserSession.user_id == library.alice.id)
@@ -575,7 +603,7 @@ def test_current_session_is_the_one_that_asks(
 def test_posts_are_the_accounts_own_posts_and_replies(
     alice_client: TestClient, session: Session, library: Library
 ) -> None:
-    posts = export(alice_client).json()["posts"]
+    posts = export(alice_client, code=library.code()).json()["posts"]
 
     assert [post["content"] for post in posts] == [
         "Alice on her own",
@@ -623,7 +651,7 @@ def test_post_the_account_deleted_is_not_in_its_export(
 def test_reply_to_a_deleted_post_says_which_post_and_nothing_about_it(
     alice_client: TestClient, library: Library
 ) -> None:
-    response = export(alice_client)
+    response = export(alice_client, code=library.code())
 
     reply = response.json()["posts"][3]
     assert reply["content"] == "Alice answering what is gone"
@@ -635,7 +663,7 @@ def test_reply_to_a_deleted_post_says_which_post_and_nothing_about_it(
 def test_likes_and_reposts_are_the_ones_the_account_made(
     alice_client: TestClient, session: Session, library: Library
 ) -> None:
-    document = export(alice_client).json()
+    document = export(alice_client, code=library.code()).json()
 
     assert len(document["likes"]) == 3 and len(document["reposts"]) == 1
     assert session.scalar(select(func.count()).select_from(Like)) == 5
@@ -647,7 +675,7 @@ def test_likes_and_reposts_are_the_ones_the_account_made(
 def test_follows_are_told_by_username_in_both_directions(
     alice_client: TestClient, library: Library
 ) -> None:
-    document = export(alice_client).json()
+    document = export(alice_client, code=library.code()).json()
 
     assert [entry["username"] for entry in document["following"]] == ["bob", "carol"]
     assert [entry["username"] for entry in document["followers"]] == ["bob"]
@@ -658,7 +686,7 @@ def test_follows_are_told_by_username_in_both_directions(
 def test_accounts_that_are_shown_to_nobody_are_not_named_in_an_export(
     alice_client: TestClient, session: Session, library: Library
 ) -> None:
-    response = export(alice_client)
+    response = export(alice_client, code=library.code())
 
     assert session.scalar(select(func.count()).select_from(Follow)) == 6
     for hidden in (library.dave, library.erin):
@@ -671,7 +699,7 @@ def test_accounts_that_are_shown_to_nobody_are_not_named_in_an_export(
 def test_stories_are_all_that_are_still_stored_with_how_often_each_was_viewed(
     alice_client: TestClient, library: Library
 ) -> None:
-    stories = export(alice_client).json()["stories"]
+    stories = export(alice_client, code=library.code()).json()["stories"]
 
     captions = [story["caption"] for story in stories]
     assert captions == ["Alice's story of long ago", None]
@@ -683,7 +711,7 @@ def test_stories_are_all_that_are_still_stored_with_how_often_each_was_viewed(
 def test_who_viewed_a_story_is_told_to_nobody(
     alice_client: TestClient, library: Library
 ) -> None:
-    response = export(alice_client)
+    response = export(alice_client, code=library.code())
 
     for story in response.json()["stories"]:
         assert "viewers" not in story and "views" not in story
@@ -694,7 +722,7 @@ def test_who_viewed_a_story_is_told_to_nobody(
 def test_story_views_are_the_ones_the_account_made(
     alice_client: TestClient, session: Session, library: Library
 ) -> None:
-    views = export(alice_client).json()["story_views"]
+    views = export(alice_client, code=library.code()).json()["story_views"]
 
     assert len(views) == 1
     assert set(views[0]) == {"story_id", "viewed_at"}
@@ -704,7 +732,7 @@ def test_story_views_are_the_ones_the_account_made(
 def test_emailed_links_are_told_by_their_times_alone(
     alice_client: TestClient, library: Library
 ) -> None:
-    requests = export(alice_client).json()["account_requests"]
+    requests = export(alice_client, code=library.code()).json()["account_requests"]
 
     assert len(requests["email_verifications"]) == 1
     assert len(requests["password_resets"]) == 2
@@ -802,7 +830,7 @@ def test_no_credential_and_no_secret_is_anywhere_in_the_document(
         for number, value in enumerate(values):
             secrets[f"{name} ({number})"] = str(value)
 
-    response = export(alice_client)
+    response = export(alice_client, code=library.code())
 
     assert response.status_code == 200
     assert len(secrets) > 25
@@ -814,7 +842,7 @@ def test_no_credential_and_no_secret_is_anywhere_in_the_document(
 def test_no_field_of_the_document_is_named_like_a_secret(
     alice_client: TestClient, library: Library
 ) -> None:
-    document = export(alice_client).json()
+    document = export(alice_client, code=library.code()).json()
 
     names = keys_in(document)
     assert not names & SENSITIVE_KEYS
@@ -830,7 +858,7 @@ def test_no_field_of_the_document_is_named_like_a_secret(
 def test_nothing_of_anybody_else_is_in_the_document_but_what_the_user_could_see(
     alice_client: TestClient, session: Session, library: Library
 ) -> None:
-    response = export(alice_client)
+    response = export(alice_client, code=library.code())
 
     for other in (library.bob, library.carol, library.dave, library.erin):
         wrote = Post.author_id == other.id
@@ -861,7 +889,7 @@ def test_tombstones_are_in_nobodys_export(
     bobs = make_client()
     assert log_in(bobs, "bob").status_code == 200
 
-    of_alice, of_bob = export(alice_client), export(bobs)
+    of_alice, of_bob = export(alice_client, code=library.code()), export(bobs)
 
     assert session.scalar(
         select(func.count()).select_from(Post).where(Post.author_id.is_(None))
@@ -1108,7 +1136,7 @@ def test_every_table_that_holds_something_of_an_account_has_a_part_in_the_export
 def test_document_holds_what_the_matrix_says_and_nothing_besides(
     alice_client: TestClient, library: Library
 ) -> None:
-    document = export(alice_client).json()
+    document = export(alice_client, code=library.code()).json()
 
     claimed = {d.where for d in MATRIX.values() if isinstance(d, Exported)}
     assert leaves(document) == claimed | DERIVED
@@ -1174,7 +1202,7 @@ def test_column_left_out_as_a_credential_or_an_internal_id_is_in_no_export(
     ).all()
     assert values
 
-    text = export(alice_client).text
+    text = export(alice_client, code=library.code()).text
 
     for value in values:
         assert str(value) not in text
@@ -1385,15 +1413,16 @@ def test_there_is_no_export_by_username(
     assert "email" not in response.text
 
 
-def test_endpoint_takes_a_password_and_nothing_else() -> None:
+def test_endpoint_takes_a_password_and_a_code_and_nothing_else() -> None:
     operation = app.openapi()["paths"]["/users/me/export"]
     body = app.openapi()["components"]["schemas"]["ExportRequest"]
 
     assert list(operation) == ["post"]
     assert "parameters" not in operation["post"]
-    assert list(body["properties"]) == ["password"]
+    assert list(body["properties"]) == ["password", "code"]
     assert body["required"] == ["password"]
     assert body["properties"]["password"]["writeOnly"] is True
+    assert body["properties"]["code"]["anyOf"][0]["writeOnly"] is True
     assert list(operation["post"]["responses"]["200"]["content"]) == [
         "application/zip"
     ]
@@ -1403,7 +1432,7 @@ def test_endpoint_takes_a_password_and_nothing_else() -> None:
 def test_wrong_password_gets_no_data(
     alice_client: TestClient, library: Library
 ) -> None:
-    response = export(alice_client, "not my password at all")
+    response = export(alice_client, "not my password at all", code=library.code())
 
     assert response.status_code == 400
     assert response.json() == WRONG_PASSWORD
@@ -1425,7 +1454,7 @@ def test_wrong_password_keeps_the_session_and_changes_nothing(
     before = stored(session)
     token = session_token(alice_client)
 
-    assert export(alice_client, "not my password at all").status_code == 400
+    assert export(alice_client, "not my password at all", code=library.code()).status_code == 400
 
     assert stored(session) == before
     assert session_token(alice_client) == token
@@ -1511,14 +1540,34 @@ def test_export_leaves_the_session_as_it_is(
     assert alice_client.get("/auth/me").status_code == 200
 
 
-def test_export_changes_nothing_in_the_database(
+def test_export_changes_nothing_in_the_database_but_the_step_of_its_code(
     alice_client: TestClient, session: Session, library: Library
 ) -> None:
     before = stored(session)
+    code = library.code()
 
-    assert export(alice_client).status_code == 200
+    assert export(alice_client, code=code).status_code == 200
 
-    assert stored(session) == before
+    after = stored(session)
+    credentials = "two_factor_credentials"
+    assert {k: v for k, v in after.items() if k != credentials} == {
+        k: v for k, v in before.items() if k != credentials
+    }
+    # The one write: the code can't be used again.
+    used_step = session.scalar(
+        select(TwoFactorCredential.last_used_step).where(
+            TwoFactorCredential.user_id == library.alice.id
+        )
+    )
+    assert two_factor_codes.hotp(ALICE_SECRET, used_step) == code
+    step = list(Base.metadata.tables[credentials].columns.keys()).index(
+        "last_used_step"
+    )
+
+    def without_step(rows: list) -> list:
+        return sorted((row[:step] + row[step + 1 :] for row in rows), key=repr)
+
+    assert without_step(after[credentials]) == without_step(before[credentials])
 
 
 @pytest.mark.parametrize("password", [PASSWORD, "not my password at all"])
@@ -1533,7 +1582,7 @@ def test_password_and_export_do_not_appear_in_logs(
     caplog.set_level(logging.DEBUG)
     token = session_token(alice_client)
 
-    export(alice_client, password)
+    export(alice_client, password, code=library.code())
 
     for private in (password, PASSWORD, token, "alice@example.com", "Alice on her own"):
         assert private not in caplog.text
@@ -1544,8 +1593,8 @@ def test_guessing_the_password_is_limited(
 ) -> None:
     allowed = settings.password_confirmation_failures
 
-    guesses = [export(alice_client, f"guess number {n}") for n in range(allowed)]
-    refused = export(alice_client)
+    guesses = [export(alice_client, f"guess number {n}", code=library.code()) for n in range(allowed)]
+    refused = export(alice_client, code=library.code())
 
     assert [response.status_code for response in guesses] == [400] * allowed
     assert refused.status_code == 429
@@ -1649,8 +1698,8 @@ def test_exports_of_one_account_are_limited(
 ) -> None:
     allowed = settings.data_exports_per_account
 
-    given = [export(alice_client) for _ in range(allowed)]
-    refused = export(alice_client)
+    given = [export(alice_client, code=library.code()) for _ in range(allowed)]
+    refused = export(alice_client, code=library.code())
 
     assert [response.status_code for response in given] == [200] * allowed
     assert refused.status_code == 429
@@ -1770,10 +1819,12 @@ def test_each_part_is_read_by_one_statement_with_the_account_held_still(
 ) -> None:
     statements.clear()
 
-    assert export(alice_client).status_code == 200
+    assert export(alice_client, code=library.code()).status_code == 200
 
     [lock] = statements.where("FROM users", "FOR NO KEY UPDATE")
-    reading = statements[lock + 1 :]
+    # The code is checked first, under the same lock.
+    code_check, *reading = statements[lock + 1 :]
+    assert code_check.startswith("SELECT") and "FROM two_factor_credentials" in code_check
     selects = [s for s in reading if s.startswith("SELECT")]
     assert len(selects) == len(PARTS)
     for statement, source in zip(selects, PARTS):
@@ -1785,7 +1836,9 @@ def test_each_part_is_read_by_one_statement_with_the_account_held_still(
         else:
             assert " FOR " not in statement
     writes = [s for s in statements if s.startswith(("INSERT", "UPDATE", "DELETE"))]
-    assert writes and all("rate_limits" in statement for statement in writes)
+    code_writes = [s for s in writes if "rate_limits" not in s]
+    assert writes and len(code_writes) == 1
+    assert code_writes[0].startswith("UPDATE two_factor_credentials SET last_used_step")
     assert statements.where("pg_advisory") == []
 
 
@@ -1794,7 +1847,7 @@ def test_no_statement_of_the_export_reads_a_credential_or_a_row_as_a_whole(
 ) -> None:
     statements.clear()
 
-    assert export(alice_client).status_code == 200
+    assert export(alice_client, code=library.code()).status_code == 200
 
     [lock] = statements.where("FROM users", "FOR NO KEY UPDATE")
     for statement in statements[lock + 1 :]:
@@ -1856,7 +1909,7 @@ def test_nothing_is_locked_or_read_until_the_password_is_known_to_be_right(
 ) -> None:
     statements.clear()
 
-    assert export(alice_client, "not my password at all").status_code == 400
+    assert export(alice_client, "not my password at all", code=library.code()).status_code == 400
 
     assert statements.where(" FOR ") == []
     for source in set(PARTS) - {"FROM sessions"}:
@@ -1908,7 +1961,7 @@ def test_account_that_was_removed_under_the_request_gets_no_data(
 
     monkeypatch.setattr(auth_service, "authenticate_session", authenticate_then_remove)
 
-    response = export(alice_client)
+    response = export(alice_client, code=library.code())
 
     assert response.status_code == 401
     assert response.json() == NOT_AUTHENTICATED

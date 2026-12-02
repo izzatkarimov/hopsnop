@@ -52,11 +52,16 @@ def _now() -> datetime:
 class Export:
     document: AccountExport
     pictures: dict[str, bytes] = field(default_factory=dict)
+    used_recovery_code: bool = False
 
 
-def export_account(db: Session, current: UserSession, *, password: str) -> Export:
+def export_account(
+    db: Session, current: UserSession, *, password: str, code: str | None = None
+) -> Export:
     """Account locked while read, stories until their pictures are; commit releases."""
-    account = auth_service.confirm_password(db, current, password=password)
+    account, used_recovery_code = auth_service.confirm_password_and_code(
+        db, current, password=password, code=code
+    )
     store = image_store()
     pictures: dict[str, bytes] = {}
     export = AccountExport(
@@ -84,7 +89,7 @@ def export_account(db: Session, current: UserSession, *, password: str) -> Expor
         story_views=_story_views(db, account.id),
     )
     db.commit()
-    return Export(export, pictures)
+    return Export(export, pictures, used_recovery_code)
 
 
 # Fixed, so the same data makes the same archive, apart from ``generated_at``.
