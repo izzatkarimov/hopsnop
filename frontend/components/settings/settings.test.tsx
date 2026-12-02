@@ -272,3 +272,15 @@ describe("The privacy checkup", () => {
     expect(checkup()).toHaveTextContent("1 of 2");
   });
 });
+
+describe("The data card", () => {
+  it("links to the privacy notice", async () => {
+    await renderSettings();
+
+    const card = screen.getByRole("region", { name: "Your data" });
+    expect(within(card).getByRole("link", { name: "Read the privacy notice" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+  });
+});

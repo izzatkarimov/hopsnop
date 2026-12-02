@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "session_lifetime_days": 30,
+    "session_last_used_interval_seconds": 300,
+    "email_verification_token_lifetime_hours": 24,
+    "password_reset_token_lifetime_minutes": 30,
+    "login_challenge_lifetime_minutes": 5,
+    "rate_limit_window_minutes": 15,
+    "rate_limit_retention_hours": 1,
+    "expired_story_retention_hours": 24,
+    "ended_session_retention_days": 30,
+    "spent_token_retention_days": 7,
+    "orphaned_image_retention_hours": 1,
+    "unverified_account_retention_days": 7
+  },
+  "code": {
+    "story_lifetime_hours": 24,
+    "queued_email_hours": 24,
+    "pending_two_factor_hours": 1
+  },
+  "deployment": {
+    "purge_unverified_accounts": true,
+    "purge_every_hour": true,
+    "backup_keep_days": 7,
+    "backup_daily": true,
+    "log_file_megabytes": 10,
+    "log_files_kept": 3
+  }
+}

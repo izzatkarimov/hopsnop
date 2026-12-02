@@ -7,10 +7,11 @@ import { RailCard } from "@/components/layout/rail-slot";
 import { EditProfileDialog } from "@/components/profile/edit-profile-dialog";
 import { useReducedMotion } from "@/components/stories/use-reduced-motion";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   IconDoor,
   IconDownload,
+  IconInfo,
   IconLock,
   IconShieldCheck,
   IconTrash,
@@ -225,6 +226,17 @@ export function Settings() {
             >
               Download
             </Button>
+          }
+          divided
+        />
+        <SettingsRow
+          icon={<IconInfo />}
+          title="Privacy notice"
+          detail="What Hopsnop keeps, why, and for how long"
+          action={
+            <ButtonLink href="/privacy" aria-label="Read the privacy notice">
+              Read
+            </ButtonLink>
           }
         />
       </SettingsCard>

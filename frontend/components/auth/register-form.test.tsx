@@ -45,6 +45,13 @@ async function fillForm(fields: Fields, values: Partial<typeof VALID> = {}) {
 const registerRequests = () => api.calls("POST", "/auth/register");
 
 describe("RegisterForm", () => {
+  it("links to the privacy notice and asks for no consent, as the account is a contract", () => {
+    setup();
+
+    expect(screen.getByRole("link", { name: "Read our privacy notice" })).toHaveAttribute("href", "/privacy");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
   it("checks every field before sending anything", async () => {
     const fields = setup();
 
