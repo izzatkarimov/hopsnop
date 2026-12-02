@@ -196,17 +196,23 @@ check "  and the site still answers" equals "$(curl -sS -o /dev/null -w '%{http_
   --resolve api.hopsnop.localhost:443:127.0.0.1 https://api.hopsnop.localhost/health)" 200
 
 echo "Backup"
-mkdir "$BACKUP_ROOT/2026-10-20T033000Z" "$BACKUP_ROOT/2026-11-05T033000Z" "$BACKUP_ROOT/notes"
-touch -t 202610200330 "$BACKUP_ROOT/2026-10-20T033000Z"
-touch -t "$(date -v-2d +%Y%m%d%H%M 2> /dev/null || date -d '2 days ago' +%Y%m%d%H%M)" "$BACKUP_ROOT/2026-11-05T033000Z"
+days_ago() { date -u -v-"$1"d +%F 2> /dev/null || date -u -d "$1 days ago" +%F; }
+expired="$BACKUP_ROOT/$(days_ago 6)T235959Z"
+recent="$BACKUP_ROOT/$(days_ago 5)T000000Z"
+malformed="$BACKUP_ROOT/2020-02-30T033000Z"
+mkdir "$expired" "$recent" "$malformed" "$BACKUP_ROOT/notes"
+touch -t 202001010000 "$recent"
+check "backup.sh with BACKUP_KEEP_DAYS=0: refused" equals "$(BACKUP_KEEP_DAYS=0 "$deploy/backup.sh" > /dev/null 2>&1; echo $?)" 2
+check "  before removing anything" test -d "$expired"
 check "backup.sh: exit 0" quiet "$work/backup.log" "$deploy/backup.sh"
 latest=$(sed -n 's/^Backup written to //p' "$work/backup.log")
 check "  database.dump, images.tar.gz, SHA256SUMS" equals "$(cd "$latest" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" "./SHA256SUMS ./database.dump ./images.tar.gz "
 check "  checksums match" sh -c "cd '$latest' && sha256sum --check --quiet SHA256SUMS"
 check "  folder readable by its owner only" equals "$(stat -f %Lp "$latest" 2> /dev/null || stat -c %a "$latest")" 700
 check "  files too" equals "$(stat -f %Lp "$latest/database.dump" 2> /dev/null || stat -c %a "$latest/database.dump")" 600
-check "  a backup older than 7 days removed" test ! -e "$BACKUP_ROOT/2026-10-20T033000Z"
-check "  a recent one kept" test -d "$BACKUP_ROOT/2026-11-05T033000Z"
+check "  a backup dated 6 days ago removed" test ! -e "$expired"
+check "  one dated 5 days ago kept, whatever its mtime" test -d "$recent"
+check "  a name that isn't a date kept" test -d "$malformed"
 check "  a folder that isn't a backup kept" test -d "$BACKUP_ROOT/notes"
 rows() {
   docker compose exec -T postgres psql --username=hopsnop --dbname=hopsnop --tuples-only --no-align --command="
