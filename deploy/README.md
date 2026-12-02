@@ -214,12 +214,21 @@ and remove it again.
 `backup.sh` runs every night at 03:30 UTC and before every deploy. It writes
 `/srv/hopsnop-backups/<UTC time>/` with `database.dump` (`pg_dump`, custom
 format), `images.tar.gz` (the pictures) and `SHA256SUMS`, readable by `deploy`
-only, and removes folders older than 7 days. The API is paused for the few
+only. The API is paused for the few
 seconds it takes, so requests wait rather than fail, and no row can lose its
 picture between the dump and the archive. Docker then reports the API
 unhealthy until its next healthcheck, up to 30 seconds later, and the script
 waits for that before it ends, so a deploy after it finds a healthy API. A
 dump that `pg_restore` can't read fails the backup.
+
+**Backups are deleted before they are 7 days old, provided one runs every
+day.** Before it writes anything, `backup.sh` removes every folder whose name
+is dated `BACKUP_KEEP_DAYS − 1` days ago (UTC) or earlier; the default,
+`BACKUP_KEEP_DAYS=7`, leaves six nightly copies. The date in the name decides,
+not the folder's modification time, so a copied folder keeps its age; a name
+that isn't a real date, or a date in the future, is left alone. Deleting comes
+first on purpose: a server that was off for more than `BACKUP_KEEP_DAYS − 1`
+days and then fails its first backup is left with no copy at all.
 
 **An off-server copy is needed as well**: a backup on the same disk goes with
 the server, the provider account or an intruder. Copy each night's folder to
@@ -232,8 +241,8 @@ the personal data in it stays under the GDPR without a transfer abroad.
 Not in the backup, on purpose: `deploy/.env`. Keep it in a password manager.
 A stolen backup without it leaves the two-factor secrets encrypted.
 
-A deleted account stays in the backups until they age out: 7 days here,
-however long the off-server copies are kept. Say so in the privacy notice.
+A deleted account stays in the backups until they are deleted: under 7 days
+here, however long the off-server copies are kept. Say so in the privacy notice.
 
 ## Restoring
 

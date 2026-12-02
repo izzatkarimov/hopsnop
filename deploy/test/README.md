@@ -38,6 +38,7 @@ What it checks, in order:
 4. **A second deploy**: backed up first, with the API paused and resumed; and
    **a deploy whose migration fails** (`compose.failing-migration.yml`): it
    stops there and the old API keeps serving.
-5. **A backup** (and that folders older than 7 days go), then **a restore**
+5. **A backup** (and that folders go by the date in their name, before they
+   are 7 days old, while other names stay), then **a restore**
    into a new, empty stack: the same rows in every table, the same pictures,
    the same account, post and avatar; and a second restore refused.
