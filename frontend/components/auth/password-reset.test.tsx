@@ -161,8 +161,8 @@ describe("ResetPassword", () => {
     await fill(user, screen.getByLabelText("New password"), "a brand new password");
     await user.click(screen.getByRole("button", { name: "Reset password" }));
 
-    await waitFor(() => expect(nav.router.replace).toHaveBeenCalled());
-    expect(api.calls("GET", "/auth/me")).toHaveLength(2);
+    await waitFor(() => expect(api.calls("GET", "/auth/me")).toHaveLength(2));
+    expect(nav.router.replace).toHaveBeenCalled();
   });
 
   it("says the link no longer works when the backend refuses the token, and forgets it", async () => {

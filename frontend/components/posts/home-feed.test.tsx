@@ -261,7 +261,7 @@ describe("HomeFeed: likes and reposts", () => {
     await user.click(likeButton("Alice Example"));
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
   });
 });
 

@@ -237,7 +237,7 @@ describe("AddStoryDialog: sharing", () => {
     const form = uploads()[0].body as FormData;
     expect(form.get("image")).toBe(file);
     expect(form.get("caption")).toBe("Good morning");
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith(preview(1));
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith(preview(1)));
     expect(screen.getByRole("status")).toHaveTextContent("Your story was published.");
     expect(screen.getByRole("button", { name: "Add a story" })).toHaveFocus();
     expect(api.calls("GET", LIST)).toHaveLength(1);

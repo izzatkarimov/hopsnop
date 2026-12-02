@@ -16,6 +16,10 @@ function expectSessionCheckLog() {
   return vi.spyOn(console, "error").mockImplementation(() => {});
 }
 
+async function settle() {
+  await act(() => new Promise((resolve) => setImmediate(resolve)));
+}
+
 const privatePage = (
   <RequireAuth>
     <p>Private page</p>
@@ -38,6 +42,7 @@ describe("RequireAuth", () => {
     await renderSignedIn(privatePage);
 
     expect(screen.getByText("Private page")).toBeInTheDocument();
+    await settle();
     expect(router.replace).not.toHaveBeenCalled();
   });
 
@@ -55,6 +60,7 @@ describe("RequireAuth", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Couldn't load Hopsnop");
     expect(alert).toHaveTextContent("We couldn't check whether you're signed in. Please try again.");
+    await settle();
     expect(router.replace).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalled();
 
@@ -76,6 +82,7 @@ describe("GuestOnly", () => {
     await renderSignedOut(loginPage);
 
     expect(screen.getByText("Login form")).toBeInTheDocument();
+    await settle();
     expect(router.replace).not.toHaveBeenCalled();
   });
 
@@ -160,7 +167,7 @@ describe("LogoutButton", () => {
     await user.click(button);
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
     expect(api.calls("POST", "/auth/logout")).toHaveLength(1);
   });
 
@@ -185,6 +192,7 @@ describe("LogoutButton", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't log out. Try again.");
     expect(authState()).toBe("authenticated");
     expect(screen.getByRole("button", { name: "Log out" })).toBeEnabled();
+    await settle();
     expect(router.replace).not.toHaveBeenCalled();
   });
 

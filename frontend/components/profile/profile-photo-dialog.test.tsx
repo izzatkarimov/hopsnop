@@ -318,7 +318,7 @@ describe("Saving a profile photo", () => {
     expect(await within(edit).findByText("Photo saved.")).toHaveAttribute("role", "status");
     expect(screen.queryByRole("dialog", { name: "Profile photo" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change profile photo" })).toHaveFocus();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith(preview(1));
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith(preview(1)));
     // The sidebar's, the header's and the dialog's.
     expect(pictureSources()).toEqual(Array(3).fill(`${API_URL}${NEW_PICTURE}`));
 

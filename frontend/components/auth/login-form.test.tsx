@@ -80,7 +80,7 @@ describe("LoginForm", () => {
     expect(loginRequests().map((call) => call.body)).toEqual([
       { identifier: "test_viewer", password: " pass word " },
     ]);
-    expect(nav.router.replace).toHaveBeenCalledWith("/");
+    await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/"));
     expect(screen.getByRole("status")).toHaveTextContent("Taking you to Hopsnop…");
   });
 
@@ -283,6 +283,7 @@ describe("LoginForm: two-factor login", () => {
     expect(authState()).toBe("unauthenticated");
     expect(codeRequests()).toEqual([]);
     expect(window.location.href).toBe(address);
+    await act(() => new Promise((resolve) => setImmediate(resolve)));
     expect(nav.router.replace).not.toHaveBeenCalled();
     expect(nav.router.push).not.toHaveBeenCalled();
   });
@@ -296,7 +297,7 @@ describe("LoginForm: two-factor login", () => {
 
     await waitFor(() => expect(authState()).toBe("authenticated"));
     expect(codeRequests().map((call) => call.body)).toEqual([{ challenge: CHALLENGE, code: "123 456" }]);
-    expect(nav.router.replace).toHaveBeenCalledWith("/");
+    await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/"));
     expect(screen.getByRole("status")).toHaveTextContent("Taking you to Hopsnop…");
   });
 
