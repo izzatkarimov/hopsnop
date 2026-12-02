@@ -116,14 +116,19 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Hourly from hopsnop-purge.timer. A dry run, and the pictures are read-only to it.
+  # Hourly from hopsnop-purge.timer: removes what is past its period (README, Retention purge).
   purge:
     <<: *backend
     profiles: [tools]
-    command: ["python", "-m", "app.purge"]
+    environment:
+      <<: *backend-environment
+      # Here, not in .env: it decides what is kept, so it is the same on every server.
+      PURGE_UNVERIFIED_ACCOUNTS: "true"
+    # It refuses unless all three name this stack's database, server and pictures.
+    command: ["python", "-m", "app.purge", "--execute", "--database", "hopsnop", "--host", "postgres:5432", "--images", "/data/media"]
     pull_policy: never
     volumes:
-      - images:/data/media:ro
+      - images:/data/media
     networks: [db]
     restart: "no"
 

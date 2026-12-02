@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The local proof of deploy/ (deploy/test/README.md): the production stack under
-# test names, deployed with deploy.sh, checked end to end; then the purge dry run,
+# test names, deployed with deploy.sh, checked end to end; then the purge,
 # a failing deploy, a backup and a restore into a new stack. Everything it
 # creates, secrets included, is removed at the end.
 set -uo pipefail
@@ -160,7 +160,14 @@ check "  and no other API URL" test -z "$(docker compose exec -T frontend grep -
 echo "End to end"
 "$here/e2e.sh" "$work" full || failures=$((failures + 1))
 
-echo "Retention purge, dry run"
+echo "Retention purge, as the timer runs it"
+sql() { docker compose exec -T postgres psql --username=hopsnop --dbname=hopsnop --tuples-only --no-align --command="$1"; }
+# Past their periods: an account never verified, and a picture no row names.
+sql "INSERT INTO users (id, username, email, password_hash, display_name, created_at, updated_at)
+  VALUES (gen_random_uuid(), 'never_verified', 'never_verified@example.com', 'x', 'Never verified', now() - interval '8 days', now() - interval '8 days')" > /dev/null
+orphan=00000000-0000-4000-8000-0000000000e2.webp
+docker compose run --rm --no-deps --entrypoint touch purge -d "2 hours ago" "/data/media/$orphan"
+verified_before=$(sql "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL")
 docker compose run --rm --no-deps purge > "$work/purge.log" 2>&1
 status=$?
 check "exit 0" equals "$status" 0
@@ -168,9 +175,12 @@ purge_log=$(cat "$work/purge.log")
 check "environment production" contains "$purge_log" "environment                   production"
 check "the stack's database" contains "$purge_log" "database                      hopsnop on postgres:5432"
 check "the stack's pictures" contains "$purge_log" "pictures                      /data/media"
-check "counts only" contains "$purge_log" "Would remove:"
-check "removes nothing: no 'Removed:'" test -z "$(grep '^Removed:' "$work/purge.log")"
-check "the pictures are read-only to it" contains "$(docker compose run --rm --no-deps --entrypoint touch purge /data/media/proof 2>&1)" "Read-only file system"
+check "unverified accounts on, after 7 days" contains "$purge_log" "unverified accounts           removed after 7 days"
+check "removes for real" contains "$purge_log" "Removed:"
+check "  not a dry run" test -z "$(grep -i 'dry run' "$work/purge.log")"
+check "  the account never verified" equals "$(sql "SELECT count(*) FROM users WHERE username = 'never_verified'")" 0
+check "  the picture no row names" docker compose run --rm --no-deps --entrypoint test purge ! -e "/data/media/$orphan"
+check "  every verified account kept" equals "$(sql "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL")" "$verified_before"
 sed 's/^/        /' "$work/purge.log"
 
 echo "Second deploy"
