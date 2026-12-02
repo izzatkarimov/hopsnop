@@ -34,7 +34,9 @@ What it checks, in order:
    the emailed link, verify, log in (the `__Host-` cookie), a post, an avatar;
    a write from another origin refused; forged `X-Forwarded-For` ignored, and
    another client counted by its own address.
-3. **The purge dry run**, as the timer runs it.
+3. **The purge**, as the timer runs it, removing for real on the test stack: an
+   account never verified for 8 days and a picture no row names go, every
+   verified account stays.
 4. **A second deploy**: backed up first, with the API paused and resumed; and
    **a deploy whose migration fails** (`compose.failing-migration.yml`): it
    stops there and the old API keeps serving.
