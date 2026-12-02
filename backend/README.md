@@ -2051,7 +2051,8 @@ on how the application gets them:
 - **From the platform** (container or orchestrator environment). Run the
   command as a scheduled job of the same image with the same environment
   and secrets attached. That is how [`deploy/`](../deploy/README.md#retention-purge)
-  runs it: hourly, in the API's image with the API's settings, as a dry run.
+  runs it: hourly, in the API's image with the API's settings, removing, with
+  `PURGE_UNVERIFIED_ACCOUNTS` on.
 
 No setting is written into the crontab itself, where it would be a second
 copy to keep in step, and readable by more people.
@@ -2304,6 +2305,11 @@ mechanisms. They are not a claim of legal compliance, which depends on much
 that no application decides: who the controller is, on what grounds data is
 processed, what users are told, how requests are handled, and what happens
 to backups and logs.
+
+What users are told is the privacy notice at `/privacy`, in
+`frontend/content/privacy/`. Its periods are in `facts.json` there, and
+`tests/test_privacy_notice.py` fails when one stops matching a setting's
+default, a period fixed in the code, or `deploy/`.
 
 | Mechanism | Supports |
 | --- | --- |

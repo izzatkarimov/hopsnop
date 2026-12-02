@@ -18,7 +18,7 @@ internet ──► Caddy :80 :443 ──┬──► frontend (Next.js)       ho
 | `.env.example` | Every setting and secret, with how to make each. Copied to `.env` (never committed) |
 | `deploy.sh` | A deploy: backup, `git pull`, build, migrations, new containers |
 | `backup.sh`, `restore.sh` | The database and the pictures, out and back in |
-| `systemd/` | Timers for the hourly purge dry run and the nightly backup |
+| `systemd/` | Timers for the hourly retention purge and the nightly backup |
 | `../backend/Dockerfile`, `../frontend/Dockerfile` | The images: pinned base images, non-root users, no secrets in any layer |
 
 Every container runs as a user other than root, with a read-only file system,
@@ -162,7 +162,8 @@ systemctl list-timers 'hopsnop-*'
 sudo systemctl start hopsnop-purge.service && journalctl -u hopsnop-purge -n 30
 ```
 
-Read the periods that last command prints ([Retention purge](#retention-purge)).
+Read the periods that last command prints, and what it removed
+([Retention purge](#retention-purge)): from here on it removes every hour.
 
 ## Later deploys
 
@@ -242,7 +243,15 @@ Not in the backup, on purpose: `deploy/.env`. Keep it in a password manager.
 A stolen backup without it leaves the two-factor secrets encrypted.
 
 A deleted account stays in the backups until they are deleted: under 7 days
-here, however long the off-server copies are kept. Say so in the privacy notice.
+here, however long the off-server copies are kept. The privacy notice
+(`/privacy`) says so, and that there are no off-server copies yet: add them, and
+change the notice with them.
+
+**The notice states this deployment's periods.** They are in
+`frontend/content/privacy/facts.json`, which `backend/tests/test_privacy_notice.py`
+checks against the settings' defaults, `compose.yml` (the purge, unverified
+accounts, log rotation), the timers and `backup.sh`. A period set in `.env` is
+beyond that test: change the notice with it.
 
 ## Restoring
 
@@ -273,24 +282,32 @@ docker volume rm hopsnop_postgres_data hopsnop_images
 ## Retention purge
 
 `hopsnop-purge.timer` runs the [retention purge](../backend/README.md#retention)
-at 15 minutes past every hour as a **dry run**: it prints what it would remove
-and removes nothing (`journalctl -u hopsnop-purge`). It runs in the API's image
-with the API's `.env`, so `TWO_FACTOR_KEY`, `RATE_LIMIT_SECRET`,
-`RATE_LIMIT_WINDOW_MINUTES` and the rest are the same, and the pictures are
-mounted read-only for it.
+at 15 minutes past every hour, and it **removes**: expired stories, ended
+sessions, spent links, finished rate-limit counters, records of queued emails,
+login challenges, two-factor setups never confirmed, pictures no row names, and
+accounts never verified (`journalctl -u hopsnop-purge` lists what went). It runs
+in the API's image with the API's `.env`, so `TWO_FACTOR_KEY`,
+`RATE_LIMIT_SECRET`, `RATE_LIMIT_WINDOW_MINUTES` and the rest are the same.
 
-To let it remove, which is a decision of its own:
+How it is set up, in `compose.yml`, service `purge`:
 
-1. Decide `PURGE_UNVERIFIED_ACCOUNTS` in `.env`. On only once verification
-   emails are known to arrive: on, every account not verified within
-   `UNVERIFIED_ACCOUNT_RETENTION_DAYS` is removed.
-2. In `compose.yml`, service `purge`: mount `images:/data/media` without
-   `:ro`, and make the command
-   `["python", "-m", "app.purge", "--execute", "--database", "hopsnop", "--host", "postgres:5432", "--images", "/data/media"]`.
-   The three values must name this stack's database, server and folder, or it
-   refuses (exit `2`).
-3. Run it once by hand, `docker compose run --rm --no-deps purge`, and read
-   what it printed. The timer then does the same every hour.
+- the command is
+  `["python", "-m", "app.purge", "--execute", "--database", "hopsnop", "--host", "postgres:5432", "--images", "/data/media"]`.
+  The three values name this stack's database, server and folder of pictures;
+  anything else and it refuses (exit `2`), so the command can't purge another
+  database by mistake;
+- the pictures are mounted writable for it, to remove the files of what it
+  removes;
+- `PURGE_UNVERIFIED_ACCOUNTS: "true"`, set there and not in `.env`, so every
+  server keeps the same: an account whose address was never verified is removed
+  once it is `UNVERIFIED_ACCOUNT_RETENTION_DAYS` (7) old. It relies on
+  verification emails arriving, which the first setup checks by registering.
+
+The periods are the defaults in `backend/app/core/config.py`, shown in
+`.env.example`. A first run on a server that has been up for a while may remove
+a lot at once; `docker compose run --rm --no-deps purge python -m app.purge`
+is a dry run that only counts, to look first. Removal is final: what went is
+in the backups until they are deleted ([Backups](#backups)).
 
 ## Upkeep
 

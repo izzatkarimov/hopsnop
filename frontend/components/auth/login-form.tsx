@@ -145,6 +145,9 @@ export function LoginForm() {
         <p className="text-center text-body text-secondary">
           New to Hopsnop? <TextLink href="/register">Create an account</TextLink>
         </p>
+        <p className="text-center text-meta text-muted">
+          <TextLink href="/privacy">Privacy notice</TextLink>
+        </p>
       </form>
     </AuthCard>
   );

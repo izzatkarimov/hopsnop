@@ -46,6 +46,7 @@ is off (`NEXT_TELEMETRY_DISABLED`).
 | `proxy.ts` | Gives every page its Content-Security-Policy |
 | `test/` | The test harness: a fetch mock, fixtures and render helpers |
 | `e2e/`, `playwright.config.ts` | The browser end-to-end tests against the real API, see [End-to-end tests](#end-to-end-tests) |
+| `content/privacy/` | The privacy notice's text and the facts it states, see [Privacy notice](#privacy-notice) |
 
 Every page is rendered on the server for the request it answers and then
 runs in the browser. All data is fetched from the browser, straight from the
@@ -232,6 +233,25 @@ style, so the CSP needed no change.
   backups last as long as those backups.
 - **Privacy checkup**, in the right panel from 1100px: two-factor login, and
   whether other sessions are logged in. It shows only once both are known.
+
+## Privacy notice
+
+`/privacy`, public, signed in or not. Registration and login link to it under
+their forms, and Settings from Your data. There is no consent checkbox: an
+account is a contract (Art. 6(1)(b) GDPR), and the notice says so.
+
+- `content/privacy/notice.ts` is the text, as sections of paragraphs, lists and
+  one table; `components/privacy/privacy-notice.tsx` renders it with the
+  usual parts. Nothing on it is loaded from elsewhere.
+- Every period in it comes from `content/privacy/facts.json`.
+  `backend/tests/test_privacy_notice.py` reads that file and fails when a value
+  stops matching the backend's setting, a constant in the code, or `deploy/`
+  (the purge, its timer, the backups, log rotation). The application never
+  reads the file.
+- `[CONTACT EMAIL]`, `[HOSTING PROVIDER]` and `[RESEND TRANSFER TERMS]` are
+  placeholders, shown marked on the page until they are filled in.
+- Changing what Hopsnop does with data means changing the notice, and
+  `LAST_UPDATED` in `notice.ts`.
 
 ## Profiles
 

@@ -45,6 +45,12 @@ function fields() {
 const loginRequests = () => api.calls("POST", "/auth/login");
 
 describe("LoginForm", () => {
+  it("links to the privacy notice", async () => {
+    await setup();
+
+    expect(screen.getByRole("link", { name: "Privacy notice" })).toHaveAttribute("href", "/privacy");
+  });
+
   it.each([
     ["nothing", "", ""],
     ["no password", "test_viewer", ""],

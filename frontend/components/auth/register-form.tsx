@@ -204,6 +204,10 @@ export function RegisterForm() {
         <p className="text-center text-body text-secondary">
           Already have an account? <TextLink href="/login">Log in</TextLink>
         </p>
+        {/* No checkbox: the account is a contract, not consent (see the notice). */}
+        <p className="text-center text-meta text-muted">
+          How Hopsnop uses your data: <TextLink href="/privacy">Read our privacy notice</TextLink>
+        </p>
       </form>
     </AuthCard>
   );
