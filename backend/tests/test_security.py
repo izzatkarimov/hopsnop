@@ -175,12 +175,27 @@ def test_settings_are_read_from_the_environment(
     assert settings.is_development
 
 
-def test_password_minimum_length_cannot_be_configured_below_the_floor(
+def test_password_minimum_length_defaults_to_nists_minimum_for_a_password_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert make_settings(monkeypatch).password_min_length == 12
+    assert make_settings(monkeypatch).password_min_length == 15
+
+
+@pytest.mark.parametrize("length", [8, 128])
+def test_password_minimum_length_may_be_configured_from_the_floor_to_the_maximum(
+    monkeypatch: pytest.MonkeyPatch, length: int
+) -> None:
+    settings = make_settings(monkeypatch, password_min_length=length)
+
+    assert settings.password_min_length == length
+
+
+@pytest.mark.parametrize("length", [4, 7, 129])
+def test_password_minimum_length_cannot_be_configured_outside_the_floor_and_maximum(
+    monkeypatch: pytest.MonkeyPatch, length: int
+) -> None:
     with pytest.raises(ValidationError):
-        make_settings(monkeypatch, password_min_length=4)
+        make_settings(monkeypatch, password_min_length=length)
 
 
 def test_frontend_origin_is_derived_from_frontend_url(

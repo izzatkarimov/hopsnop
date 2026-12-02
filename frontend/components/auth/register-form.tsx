@@ -11,6 +11,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import { isUsernameTakenError, register } from "@/lib/auth";
 import {
+  PASSWORD_ADVICE,
   PASSWORD_MIN_LENGTH,
   validateDisplayName,
   validateEmail,
@@ -190,7 +191,7 @@ export function RegisterForm() {
           />
           <PasswordField
             label="Password"
-            hint={`At least ${PASSWORD_MIN_LENGTH} characters.`}
+            hint={`At least ${PASSWORD_MIN_LENGTH} characters. ${PASSWORD_ADVICE}`}
             autoComplete="new-password"
             {...fieldProps("password")}
           />

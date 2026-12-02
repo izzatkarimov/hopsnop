@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             Skip to content
           </a>
 
-          <div className="flex min-h-dvh sm:p-6">
+          <div className="flex min-h-dvh sm:p-6 sm:short:py-3">
             <Sidebar />
 
             <div className="flex min-w-0 flex-1 flex-col">

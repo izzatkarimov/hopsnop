@@ -19,7 +19,7 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
     add_security_headers,
 )
-from app.services.auth import AuthError
+from app.services.auth import AuthError, PasswordTooEasyError
 from app.services.images import ImageError
 from app.services.posts import PostError
 from app.services.rate_limit import RateLimitedError
@@ -70,6 +70,18 @@ async def handle_validation_error(
         for error in exc.errors()
     ]
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
+async def handle_password_too_easy(
+    request: Request, exc: PasswordTooEasyError
+) -> JSONResponse:
+    # Pydantic's shape and wording for a ValueError: clients treat both refusals alike.
+    error = {
+        "loc": ["body", exc.field],
+        "msg": f"Value error, {exc}",
+        "type": "value_error",
+    }
+    return JSONResponse(status_code=422, content={"detail": [error]})
 
 
 async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
@@ -144,6 +156,7 @@ def create_app() -> FastAPI:
     for removed in (ObjectDeletedError, StaleDataError):
         app.add_exception_handler(removed, handle_removed_account)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(PasswordTooEasyError, handle_password_too_easy)
     app.add_exception_handler(Exception, handle_unexpected_error)
 
     app.add_api_route("/health", health_check, methods=["GET"])

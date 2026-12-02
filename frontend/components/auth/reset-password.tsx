@@ -11,6 +11,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import { resetPassword } from "@/lib/auth";
 import {
+  PASSWORD_ADVICE,
   PASSWORD_MIN_LENGTH,
   validateNewPassword,
 } from "@/lib/auth-validation";
@@ -183,7 +184,7 @@ export function ResetPassword() {
             <PasswordField
               label="New password"
               name={PASSWORD_FIELD}
-              hint={`At least ${PASSWORD_MIN_LENGTH} characters.`}
+              hint={`At least ${PASSWORD_MIN_LENGTH} characters. ${PASSWORD_ADVICE}`}
               value={password}
               error={passwordError}
               onChange={(event) => {

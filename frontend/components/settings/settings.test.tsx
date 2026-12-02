@@ -6,7 +6,8 @@ import { RequireAuth } from "@/components/auth/require-auth";
 import { api, deferred, json, noContent } from "@/test/api";
 import { myProfile } from "@/test/fixtures";
 import { account, authState } from "@/test/render";
-import { TWO_FACTOR_ON, another, current, fill, other, renderSettings } from "@/test/settings";
+import { TWO_FACTOR_ON, another, current, other, renderSettings } from "@/test/settings";
+import { fill } from "@/test/user";
 import { Settings } from "./settings";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));

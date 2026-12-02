@@ -13,8 +13,11 @@ from pydantic import (
     Field,
     SecretStr,
     StringConstraints,
+    ValidationInfo,
+    field_validator,
 )
 
+from app.core import passwords
 from app.core.config import settings
 from app.core.security import PASSWORD_MAX_LENGTH
 
@@ -96,12 +99,15 @@ def _check_display_name(value: str) -> str:
     return value
 
 
-def _check_password_length(value: SecretStr) -> SecretStr:
-    if len(value.get_secret_value()) < settings.password_min_length:
+def _check_new_password(value: SecretStr) -> SecretStr:
+    password = value.get_secret_value()
+    if len(password) < settings.password_min_length:
         raise ValueError(
             f"Password must be at least {settings.password_min_length} "
             "characters long."
         )
+    if passwords.is_common(password):
+        raise ValueError(passwords.TOO_EASY_TO_GUESS)
     return value
 
 
@@ -117,11 +123,12 @@ DisplayName = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
     AfterValidator(_check_display_name),
 ]
-# Length only; taken exactly as typed, never trimmed.
+# Taken exactly as typed, never trimmed. The account's own details are checked where
+# they are known: below for registration, in the service for a change or reset.
 NewPassword = Annotated[
     SecretStr,
     Field(max_length=PASSWORD_MAX_LENGTH),
-    AfterValidator(_check_password_length),
+    AfterValidator(_check_new_password),
 ]
 Token = Annotated[SecretStr, Field(min_length=1, max_length=256)]
 
@@ -131,6 +138,21 @@ class RegisterRequest(BaseModel):
     email: Email
     password: NewPassword
     display_name: DisplayName
+
+    @field_validator("password")
+    @classmethod
+    def _not_made_from_the_account(
+        cls, value: SecretStr, info: ValidationInfo
+    ) -> SecretStr:
+        # Only what this request says: nothing about existing accounts is looked up.
+        if passwords.leans_on_account(
+            value.get_secret_value(),
+            username=info.data.get("username", ""),
+            email=info.data.get("email", ""),
+            min_length=settings.password_min_length,
+        ):
+            raise ValueError(passwords.TOO_EASY_TO_GUESS)
+        return value
 
 
 class LoginRequest(BaseModel):

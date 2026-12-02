@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
+    hash_password,
     hash_token,
     password_needs_rehash,
     verify_password,
@@ -45,6 +46,19 @@ def test_login_succeeds_with_username_or_email(
     assert response.status_code == 200
     assert response.json()["username"] == "alice"
     assert response.json()["id"] == str(alice_account.id)
+
+
+@pytest.mark.parametrize("password", ["tw3lve-chars", "manchesterunited"])
+def test_password_chosen_under_an_older_policy_still_logs_in(
+    client: TestClient, session: Session, password: str
+) -> None:
+    carol = add_user(session, "carol")
+    carol.password_hash = hash_password(password)
+    session.flush()
+
+    response = log_in(client, "carol", password)
+
+    assert response.status_code == 200
 
 
 def test_login_creates_a_session(

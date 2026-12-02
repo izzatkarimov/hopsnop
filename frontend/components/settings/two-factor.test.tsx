@@ -4,7 +4,8 @@ import type { MyProfileResponse } from "@/lib/profiles";
 import { api, deferred, json, networkError } from "@/test/api";
 import { RECOVERY_CODES, TWO_FACTOR_SETUP, myProfile } from "@/test/fixtures";
 import { authState } from "@/test/render";
-import { TWO_FACTOR_ON, current, fill, other, renderSettings } from "@/test/settings";
+import { TWO_FACTOR_ON, current, other, renderSettings } from "@/test/settings";
+import { fill } from "@/test/user";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));

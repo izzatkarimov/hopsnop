@@ -8,6 +8,7 @@ from httpx import Response
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
+from app.core import passwords
 from app.core.config import settings
 from app.core.security import hash_token, verify_password
 from app.db.session import engine
@@ -37,6 +38,11 @@ HOLDERS = {
     "deactivated": {"active": False},
 }
 NEW_ACCOUNT = registration(username="carol", email="carol@example.com")
+TOO_EASY = {
+    "loc": ["body", "password"],
+    "msg": f"Value error, {passwords.TOO_EASY_TO_GUESS}",
+    "type": "value_error",
+}
 TAKEN_EMAIL = registration(username="another", email="alice@example.com")
 
 
@@ -486,7 +492,7 @@ def test_registration_requires_every_field(
 def test_field_length_limits_are_inclusive(client: TestClient) -> None:
     response = client.post(
         "/auth/register",
-        json=registration(username="a" * 30, display_name="x" * 50, password="x" * 12),
+        json=registration(username="a" * 30, display_name="x" * 50, password="x" * 15),
     )
 
     assert response.status_code == 202
@@ -505,9 +511,82 @@ def test_password_minimum_length_comes_from_configuration(
 
 
 def test_password_needs_no_particular_character_classes(client: TestClient) -> None:
-    response = client.post("/auth/register", json=registration(password="a" * 12))
+    response = client.post("/auth/register", json=registration(password="a" * 15))
 
     assert response.status_code == 202
+
+
+def test_password_needs_15_characters_by_default(
+    client: TestClient, session: Session
+) -> None:
+    too_short = client.post("/auth/register", json=registration(password="x" * 14))
+    long_enough = client.post("/auth/register", json=registration(password="x" * 15))
+
+    assert too_short.status_code == 422
+    assert long_enough.status_code == 202
+    assert count(session, User) == 1
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "manchesterunited",
+        "ManchesterUnited",
+        "ＭＡＮＣＨＥＳＴＥＲＵＮＩＴＥＤ",
+        "1q2w3e4r5t6y7u8i",
+        "alicealicealice!",
+        "alice@example.com",
+        "alice 2026 2026",
+        "hopsnophopsnop!!",
+    ],
+)
+def test_common_or_self_made_password_is_refused_on_its_field(
+    client: TestClient, session: Session, outbox, password: str
+) -> None:
+    response = client.post("/auth/register", json=registration(password=password))
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": [TOO_EASY]}
+    assert password not in response.text
+    assert count(session, User) == 0
+    assert outbox.verification == []
+
+
+def test_own_details_are_read_from_the_registration_itself(
+    client: TestClient, session: Session
+) -> None:
+    add_user(session, "bob")
+
+    response = client.post(
+        "/auth/register",
+        json=registration(
+            username="carol", email="carol@example.com", password="bob" * 6
+        ),
+    )
+
+    assert response.status_code == 202
+
+
+def test_password_with_words_of_its_own_besides_the_username_is_accepted(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/auth/register", json=registration(password="alice likes long walks")
+    )
+
+    assert response.status_code == 202
+
+
+def test_listed_password_is_refused_when_the_minimum_is_configured_lower(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "password_min_length", 8)
+
+    listed = client.post("/auth/register", json=registration(password="baseball"))
+    unlisted = client.post("/auth/register", json=registration(password="qzvbmxwk"))
+
+    assert listed.json() == {"detail": [TOO_EASY]}
+    assert unlisted.status_code == 202
 
 
 def test_validation_error_does_not_echo_the_submitted_values(

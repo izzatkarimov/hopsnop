@@ -36,6 +36,7 @@ ACCOUNT_SCOPES = (
     "password-confirmation:account",
     "data-export:account",
     "image-upload:account",
+    "profile-edit:account",
     "registration-notice:account",
     "two-factor:account",
     "two-factor-failure-notice:account",

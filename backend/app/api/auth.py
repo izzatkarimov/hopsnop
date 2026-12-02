@@ -22,6 +22,7 @@ from app.api.deps import (
     VerifiedUser,
     image_upload_limit,
     limit_per_address,
+    profile_edit_limit,
 )
 from app.core.config import settings
 from app.models import UserSession
@@ -611,6 +612,12 @@ def change_password(
     db: DbSession,
 ) -> MessageResponse:
     """Needs the current password; other sessions end, this one gets a new cookie."""
+    # Before counting, like the schema's checks: a refused password costs no attempt.
+    auth_service.check_new_password(
+        auth_service.account_of(current),
+        data.new_password.get_secret_value(),
+        field="new_password",
+    )
     # Read first: counting commits and expires this; the session may be gone by then.
     remaining = current.expires_at - datetime.now(timezone.utc)
     user_id = current.user_id
@@ -646,6 +653,7 @@ def _counters_named_after(
         *password_confirmation_limits(current),
         data_export_limit(current),
         image_upload_limit(current.user_id),
+        profile_edit_limit(current.user_id),
         registration_notice_limit(current.user_id),
         two_factor_account_limit(current.user_id),
         two_factor_failure_notice_limit(current.user_id),

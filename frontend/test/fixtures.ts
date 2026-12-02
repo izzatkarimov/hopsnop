@@ -2,6 +2,7 @@ import type { LoginChallengeResponse, TwoFactorStartResponse } from "@/lib/auth"
 import type { PostAuthorResponse, PostPageResponse, PostResponse } from "@/lib/posts";
 import type { MyProfileResponse, PublicProfileResponse } from "@/lib/profiles";
 import type { StoryPageResponse, StoryResponse } from "@/lib/stories";
+import { json } from "./api";
 import { account } from "./render";
 
 /* Made-up people; none of them exists. */
@@ -124,6 +125,17 @@ export function myProfile(extra: Partial<MyProfileResponse> = {}): MyProfileResp
 }
 
 /* Made-up secrets in the backend's formats; none of them opens anything. */
+
+/** The backend's words for a common password or one made from the account's details. */
+export const TOO_EASY_TO_GUESS =
+  "This password is too easy to guess: it is commonly used, has appeared in a data breach, " +
+  "or is made from your username, your email address or the name Hopsnop. Try a few unrelated words.";
+
+export function passwordTooEasy(field: "password" | "new_password") {
+  return json(422, {
+    detail: [{ loc: ["body", field], msg: `Value error, ${TOO_EASY_TO_GUESS}`, type: "value_error" }],
+  });
+}
 
 export const LOGIN_CHALLENGE: LoginChallengeResponse = {
   challenge: "ZmFrZS1jaGFsbGVuZ2UtZm9yLXRlc3RzLW9ubHktOWQ3YzJm",

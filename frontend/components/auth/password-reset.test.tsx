@@ -2,8 +2,10 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, deferred, json } from "@/test/api";
+import { TOO_EASY_TO_GUESS, passwordTooEasy } from "@/test/fixtures";
 import { renderSignedIn } from "@/test/render";
 import { renderSignedOut } from "@/test/session";
+import { fill } from "@/test/user";
 import { ForgotPasswordForm } from "./forgot-password-form";
 import { ResetPassword } from "./reset-password";
 
@@ -37,7 +39,7 @@ describe("ForgotPasswordForm", () => {
   it("checks the address before asking for a link", async () => {
     const { user, email, submit } = setup();
 
-    await user.type(email, "not-an-address");
+    await fill(user, email, "not-an-address");
     await user.click(submit);
 
     expect(email).toHaveAccessibleDescription("Enter a valid email address.");
@@ -49,7 +51,7 @@ describe("ForgotPasswordForm", () => {
     api.on("POST", "/auth/forgot-password", json(200, { message: "If the address is registered, a link is on its way." }));
     const { user, email, submit } = setup();
 
-    await user.type(email, " someone@example.com ");
+    await fill(user, email, " someone@example.com ");
     await user.click(submit);
 
     expect(
@@ -68,7 +70,7 @@ describe("ForgotPasswordForm", () => {
     );
     const { user, email, submit } = setup();
 
-    await user.type(email, "someone@example.com");
+    await fill(user, email, "someone@example.com");
     await user.click(submit);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -80,7 +82,7 @@ describe("ForgotPasswordForm", () => {
     const answer = deferred();
     api.on("POST", "/auth/forgot-password", answer.reply);
     const { user, email, submit } = setup();
-    await user.type(email, "someone@example.com");
+    await fill(user, email, "someone@example.com");
     const form = submit.closest("form")!;
 
     act(() => {
@@ -126,12 +128,14 @@ describe("ResetPassword", () => {
 
   it("holds the new password to the policy before sending the token", async () => {
     const { user, password, submit } = await openLink();
-    expect(password).toHaveAccessibleDescription("At least 12 characters.");
+    expect(password).toHaveAccessibleDescription(
+      "At least 15 characters. Not a common password, your username or your email.",
+    );
 
-    await user.type(password, "too short");
+    await fill(user, password, "too short");
     await user.click(submit);
 
-    expect(password).toHaveAccessibleDescription("Use at least 12 characters.");
+    expect(password).toHaveAccessibleDescription("Use at least 15 characters.");
     expect(requests()).toEqual([]);
   });
 
@@ -139,7 +143,7 @@ describe("ResetPassword", () => {
     api.on("POST", "/auth/reset-password", json(200, { message: "Password has been reset." }));
     const { user, password, submit } = await openLink();
 
-    await user.type(password, " a brand new password ");
+    await fill(user, password, " a brand new password ");
     await user.click(submit);
 
     await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/login?password_reset=done"));
@@ -154,7 +158,7 @@ describe("ResetPassword", () => {
     await renderSignedIn(<ResetPassword />);
     const user = userEvent.setup();
 
-    await user.type(screen.getByLabelText("New password"), "a brand new password");
+    await fill(user, screen.getByLabelText("New password"), "a brand new password");
     await user.click(screen.getByRole("button", { name: "Reset password" }));
 
     await waitFor(() => expect(nav.router.replace).toHaveBeenCalled());
@@ -165,13 +169,26 @@ describe("ResetPassword", () => {
     api.on("POST", "/auth/reset-password", json(400, { detail: "Invalid or expired password reset token." }));
     const { user, password, submit } = await openLink();
 
-    await user.type(password, "a brand new password");
+    await fill(user, password, "a brand new password");
     await user.click(submit);
 
     expect(await screen.findByRole("heading", { name: "This link didn't work" })).toBeInTheDocument();
     expect(screen.getByText("The password reset link is invalid or has expired.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Request a new link" })).toHaveAttribute("href", "/forgot-password");
     expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+    expect(nav.router.replace).not.toHaveBeenCalled();
+  });
+
+  it("shows the backend's refusal of a too easy password on the field, and keeps it", async () => {
+    api.on("POST", "/auth/reset-password", passwordTooEasy("new_password"));
+    const { user, password, submit } = await openLink();
+    await fill(user, password, "manchesterunited");
+
+    await user.click(submit);
+
+    await waitFor(() => expect(password).toHaveAccessibleDescription(TOO_EASY_TO_GUESS));
+    expect(password).toHaveValue("manchesterunited");
+    expect(password).toHaveFocus();
     expect(nav.router.replace).not.toHaveBeenCalled();
   });
 
@@ -185,7 +202,7 @@ describe("ResetPassword", () => {
       json(200, { message: "Password has been reset." }),
     );
     const { user, password, submit } = await openLink();
-    await user.type(password, "a brand new password");
+    await fill(user, password, "a brand new password");
 
     await user.click(submit);
     await waitFor(() =>
@@ -201,7 +218,7 @@ describe("ResetPassword", () => {
   it("keeps the link usable after an unexpected failure", async () => {
     api.on("POST", "/auth/reset-password", json(503, { detail: "Unavailable." }));
     const { user, password, submit } = await openLink();
-    await user.type(password, "a brand new password");
+    await fill(user, password, "a brand new password");
 
     await user.click(submit);
 

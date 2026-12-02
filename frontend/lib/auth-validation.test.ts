@@ -10,8 +10,8 @@ import {
 } from "./auth-validation";
 
 describe("validateNewPassword", () => {
-  it("follows the backend's policy: 12 to 128 characters and nothing else", () => {
-    expect(PASSWORD_MIN_LENGTH).toBe(12);
+  it("follows the backend's default length: 15 to 128 characters", () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(15);
     expect(PASSWORD_MAX_LENGTH).toBe(128);
   });
 
@@ -20,8 +20,8 @@ describe("validateNewPassword", () => {
   });
 
   it("refuses one character too few, and accepts the minimum", () => {
-    expect(validateNewPassword("a".repeat(11))).toBe("Use at least 12 characters.");
-    expect(validateNewPassword("a".repeat(12))).toBeNull();
+    expect(validateNewPassword("a".repeat(14))).toBe("Use at least 15 characters.");
+    expect(validateNewPassword("a".repeat(15))).toBeNull();
   });
 
   it("accepts the maximum, and refuses one character more", () => {
@@ -31,19 +31,19 @@ describe("validateNewPassword", () => {
 
   it("asks for no particular kinds of characters", () => {
     expect(validateNewPassword("correct horse battery staple")).toBeNull();
-    expect(validateNewPassword("123456789012")).toBeNull();
+    expect(validateNewPassword("123456789012345")).toBeNull();
   });
 
   it("counts characters as the backend does, so an emoji is one", () => {
     // Each of these is two UTF-16 code units, but one character.
-    expect(validateNewPassword("😀".repeat(12))).toBeNull();
-    expect(validateNewPassword("😀".repeat(11))).toBe("Use at least 12 characters.");
+    expect(validateNewPassword("😀".repeat(15))).toBeNull();
+    expect(validateNewPassword("😀".repeat(14))).toBe("Use at least 15 characters.");
   });
 
   it("takes the password exactly as typed: spaces count and are not trimmed", () => {
-    expect(validateNewPassword(" ".repeat(12))).toBeNull();
-    expect(validateNewPassword(`  ${"a".repeat(9)} `)).toBeNull();
-    expect(validateNewPassword(` ${"a".repeat(9)} `)).toBe("Use at least 12 characters.");
+    expect(validateNewPassword(" ".repeat(15))).toBeNull();
+    expect(validateNewPassword(`  ${"a".repeat(12)} `)).toBeNull();
+    expect(validateNewPassword(` ${"a".repeat(12)} `)).toBe("Use at least 15 characters.");
   });
 });
 

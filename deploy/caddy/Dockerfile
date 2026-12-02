@@ -1,5 +1,5 @@
-# Caddy 2.11.7; the digest pins the exact build. Move to 2.11.8 from 2026-11-18 (deploy/README.md).
-FROM caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+# Caddy 2.11.9; the digest pins the exact build.
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 
 # A plain copy drops the binary's file capability, which would make exec fail with
 # every capability dropped; Docker lets an unprivileged process bind 80 and 443 anyway.

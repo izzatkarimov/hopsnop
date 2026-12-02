@@ -8,9 +8,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const DISPLAY_NAME_MAX_LENGTH = 50;
 export const EMAIL_MAX_LENGTH = 255;
-/** The backend's default; it can be configured to require more. */
-export const PASSWORD_MIN_LENGTH = 12;
+/** The backend's default, which a deployment can set from 8 to 128. */
+export const PASSWORD_MIN_LENGTH = 15;
 export const PASSWORD_MAX_LENGTH = 128;
+/** What the backend refuses besides length; its list of common passwords stays there. */
+export const PASSWORD_ADVICE = "Not a common password, your username or your email.";
 
 export function isUsername(value: string): boolean {
   return USERNAME_PATTERN.test(value);

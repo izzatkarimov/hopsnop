@@ -1,6 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { RailSlot, RailSlotProvider } from "@/components/layout/rail-slot";
@@ -65,12 +64,6 @@ export async function renderSettings({
     if (screen.queryByText(/^Loading (your account|sessions)…$/)) throw new Error("Loading");
   });
   return { ...result, user: userEvent.setup() };
-}
-
-/** Pasted: typing renders the whole page once per character. */
-export async function fill(user: UserEvent, field: HTMLElement, text: string) {
-  await user.click(field);
-  await user.paste(text);
 }
 
 /** jsdom can't download: what would have been, and from which address. */

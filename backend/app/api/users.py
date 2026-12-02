@@ -22,6 +22,7 @@ from app.api.deps import (
     VerifiedUser,
     no_store,
     picture_response,
+    profile_edit_limit,
     read_picture_upload,
 )
 from app.schemas.export import ExportRequest
@@ -84,6 +85,8 @@ def update_my_profile(
     db: DbSession,
 ) -> MyProfileResponse:
     """Only the fields that are sent are changed; always the caller's profile."""
+    # Counted after validation, so a refused body costs nothing.
+    rate_limit.count(db, profile_edit_limit(user.id))
     profile = users_service.update_profile(db, user, data.changes())
     return _my_profile_response(profile)
 

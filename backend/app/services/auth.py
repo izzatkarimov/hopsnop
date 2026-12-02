@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, contains_eager
 from sqlalchemy.orm.exc import ObjectDeletedError
 
+from app.core import passwords
 from app.core import two_factor as two_factor_codes
 from app.core.config import settings
 from app.core.image_store import image_store
@@ -79,6 +80,14 @@ class TwoFactorOffError(AuthError):
 
 class NoPendingTwoFactorError(AuthError):
     detail = "No two-factor setup is pending."
+
+
+class PasswordTooEasyError(Exception):
+    """Answered as the schema answers a refused password: a 422 on that field."""
+
+    def __init__(self, field: str) -> None:
+        super().__init__(passwords.TOO_EASY_TO_GUESS)
+        self.field = field
 
 
 class AccountNoLongerExistsError(AuthError):
@@ -537,6 +546,17 @@ def request_password_reset(db: Session, email: str, *, client: str) -> str | Non
     return raw_token
 
 
+def check_new_password(user: User, password: str, *, field: str) -> None:
+    """The schema can't see the account; this refuses one made from its details."""
+    if passwords.leans_on_account(
+        password,
+        username=user.username,
+        email=user.email,
+        min_length=settings.password_min_length,
+    ):
+        raise PasswordTooEasyError(field)
+
+
 def reset_password(db: Session, raw_token: str, new_password: str) -> uuid.UUID:
     """Returns the account's id. Two-factor login stays on; open challenges end."""
     now = _now()
@@ -544,6 +564,8 @@ def reset_password(db: Session, raw_token: str, new_password: str) -> uuid.UUID:
     token = _usable_token(db, PasswordResetToken, raw_token, now)
     if token is None:
         raise InvalidPasswordResetTokenError
+    # Before anything is written: the rollback leaves the link usable.
+    check_new_password(token.user, new_password, field="new_password")
     token.used_at = now
     token.user.password_hash = hash_password(new_password)
     user_id = token.user_id
