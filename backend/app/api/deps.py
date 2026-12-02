@@ -173,6 +173,13 @@ def image_upload_limit(user_id: object) -> rate_limit.Limit:
     )
 
 
+def profile_edit_limit(user_id: object) -> rate_limit.Limit:
+    """Per account, every accepted request: each one is a write."""
+    return rate_limit.Limit(
+        "profile-edit:account", str(user_id), settings.profile_edits_per_account
+    )
+
+
 def read_picture_upload(db: Session, user: User, file: UploadFile) -> bytes:
     """Counted first, on a clean session; the client's name and type are ignored."""
     rate_limit.count(db, image_upload_limit(user.id))

@@ -1,0 +1,4 @@
+# The dependency audit's tool, pinned exactly and kept out of the environment the
+# tests run in. requirements-audit.txt is generated from it (README, Dependencies).
+
+pip-audit==2.10.1

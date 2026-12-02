@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Landscape phones and low windows, where the sidebar tightens to keep Log out in view. */
+@custom-variant short (@media (max-height: 30rem));
+
 /* The palette. A light theme would redefine these values under its own selector. */
 :root {
   color-scheme: dark;
@@ -73,8 +76,10 @@
   --color-danger-solid: var(--danger-solid);
   --color-popover-top: var(--popover-top);
 
-  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  /* The faces are declared in app/fonts, the fallbacks at the end of this file. */
+  --font-sans:
+    "Bricolage Grotesque", "Bricolage Grotesque Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, monospace;
 }
 
 @theme {
@@ -300,4 +305,24 @@
     caret-color: var(--fg);
     box-shadow: inset 0 0 0 100px var(--well);
   }
+}
+
+/* Arial sized to each font's metrics while it loads: the values next/font/google
+   derived from Next's metrics for these fonts. */
+@font-face {
+  font-family: "Bricolage Grotesque Fallback";
+  src: local("Arial");
+  ascent-override: 88.21%;
+  descent-override: 25.61%;
+  line-gap-override: 0%;
+  size-adjust: 105.43%;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Arial");
+  ascent-override: 75.79%;
+  descent-override: 22.29%;
+  line-gap-override: 0%;
+  size-adjust: 134.59%;
 }

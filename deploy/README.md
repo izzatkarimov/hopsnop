@@ -288,19 +288,17 @@ To let it remove, which is a decision of its own:
 - **Base images** are pinned by version and digest in the Dockerfiles and in
   `compose.yml`. Move to a newer version once it has been out for 14 days, as
   for every other dependency, and deploy.
-- **Caddy 2.11.7 → 2.11.8, from 2026-11-18.** 2.11.8 fixes five advisories:
-  [GHSA-f278-mgc7-46j3](https://github.com/advisories/GHSA-f278-mgc7-46j3)
-  (`php_fastcgi`),
-  [GHSA-jf74-f69g-hcj9](https://github.com/advisories/GHSA-jf74-f69g-hcj9)
-  (`file_server` when the data directory falls back to `./caddy`),
-  [GHSA-69hv-5jfc-mvmv](https://github.com/advisories/GHSA-69hv-5jfc-mvmv)
-  (`rewrite`),
-  [GHSA-25cw-38mq-q7m6](https://github.com/advisories/GHSA-25cw-38mq-q7m6)
-  (the `file` matcher) and
-  [GHSA-r766-rf9f-588h](https://github.com/advisories/GHSA-r766-rf9f-588h)
-  (a `{host}`-based root). None applies here: this Caddyfile uses only
-  `reverse_proxy`, `redir`, `header` and `respond`, and the data directory is
-  `/data`.
+- **Caddy is 2.11.9** (released 2026-11-05, image pushed 2026-11-13). It
+  carries 2.11.8's fixes for
+  [GHSA-f278-mgc7-46j3](https://github.com/advisories/GHSA-f278-mgc7-46j3),
+  [GHSA-jf74-f69g-hcj9](https://github.com/advisories/GHSA-jf74-f69g-hcj9),
+  [GHSA-69hv-5jfc-mvmv](https://github.com/advisories/GHSA-69hv-5jfc-mvmv),
+  [GHSA-25cw-38mq-q7m6](https://github.com/advisories/GHSA-25cw-38mq-q7m6) and
+  [GHSA-r766-rf9f-588h](https://github.com/advisories/GHSA-r766-rf9f-588h), and
+  its own for FastCGI, for merged `client_auth` policies and in go-jose. None
+  applied here: this Caddyfile uses only `reverse_proxy`, `redir`, `header` and
+  `respond`, no FastCGI and no client certificates, and the data directory is
+  `/data`. Its breaking changes are about those same features.
 - **Changing `POSTGRES_PASSWORD`** later takes `docker compose exec postgres
   psql -U hopsnop -c "ALTER USER hopsnop PASSWORD '…'"` as well: the variable is
   only read when the database is first created.

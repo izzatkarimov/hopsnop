@@ -63,7 +63,7 @@ Tailwind's theme, so a light theme would only have to redefine those variables.
 | Surfaces | `bg-bg` (the page, `#0f0e0e`), `bg-tile`, `bg-well`, and the utilities `surface-shell`, `surface-tile`, `surface-well`, `surface-raised`, `surface-glass`, `surface-popover` (menus), `surface-primary`, `surface-danger`, which add each surface's border, highlight and shadow |
 | Text | `text-primary`, `text-secondary`, `text-muted` |
 | Colours | `ink` (links, focus, blue text), `accent` (primary buttons only, never text), `like`, `success`, `warning`, `mention`, `danger`, `danger-solid` (destructive buttons), `edge` (borders and hairlines, used at 4 to 12%), `highlight` |
-| Type | `text-meta` 12/16, `text-body` 16/24, `text-control` 16/20, `text-lead` 20/28, `text-title` 24/32, `text-display` 28/36, in Bricolage Grotesque; `font-mono` (JetBrains Mono) only for recovery codes and the two-factor key. Both are loaded with `next/font` |
+| Type | `text-meta` 12/16, `text-body` 16/24, `text-control` 16/20, `text-lead` 20/28, `text-title` 24/32, `text-display` 28/36, in Bricolage Grotesque; `font-mono` (JetBrains Mono) only for recovery codes and the two-factor key. Both are self-hosted, see Fonts below |
 | Radii | `rounded-chip` 8, `rounded-item` 12, `rounded-field` 16, `rounded-popover` 20, `rounded-tile` 24, `rounded-shell` 32; buttons and pills `rounded-full` |
 | Shadows | `shadow-shell`, `shadow-raised`, `shadow-primary`, `shadow-danger`, `shadow-popover`, `shadow-story` (the story viewer's card), `shadow-story-preview`, `inset-shadow-well` |
 | Gradients | `--story-ring`, around an author with an unseen story and nowhere else; `profile-cover`, the decorative band above every profile, the same for everyone |
@@ -82,6 +82,16 @@ Tailwind's theme, so a light theme would only have to redefine those variables.
   blur by 8px.
 - Transitions run only with `motion-safe:`, so they stop for anyone who asks
   for reduced motion.
+
+**Fonts.** Bricolage Grotesque 1.001 and JetBrains Mono 2.211 are files in
+`app/fonts/`, each with its licence (SIL Open Font License 1.1, `OFL.txt`). They
+are the files Google Fonts serves, with the same subsets and unicode ranges, so
+the pages look exactly as they did when the fonts were fetched at build time.
+Neither the build nor the browser contacts Google: the build passes with every
+outbound connection blocked. `app/fonts/index.ts` declares one face per file with
+`next/font/local`; the font stacks, and the Arial fallbacks sized to each font's
+metrics, are in `app/globals.css`, because Turbopack names a font's CSS variable
+after its constant rather than its declared family.
 
 **Components** (`components/ui/`):
 
@@ -110,7 +120,9 @@ column; and from 1100px a 240px panel on the right, which shrinks the column
 rather than overflow. A page can put a card of its own there with `RailCard`,
 which shows the page's own state. Between 640 and 1024px the sidebar is a 72px rail of
 icons. Below 640px there is a top bar with Settings and a floating bar at the
-bottom with Home, Search, New post and Profile.
+bottom with Home, Search, New post and Profile. On screens lower than 480px
+(`short:`), such as a phone on its side, the sidebar's spacing tightens so that
+Log out stays in view; if even that doesn't fit, the rail scrolls by itself.
 
 **Posting** (`components/posts/`). New post, in the sidebar, the phone bar or
 Home's "What's new" tile, opens a dialog on whatever page is showing. Its ring
@@ -199,8 +211,8 @@ style, so the CSP needed no change.
 - **Sessions.** The API keeps no browser or device, on purpose, so a row says
   when it signed in and when it was last active. That time can be 5 minutes
   behind, so only "This browser" is ever called active now.
-- **Log out** is here too, because the sidebar's button isn't shown on phones
-  and doesn't fit on very low screens. It doesn't depend on the list loading.
+- **Log out** is here too, because the sidebar, and its button, isn't shown on
+  phones. It doesn't depend on the list loading.
 - **Password, data and deletion** each ask for the password in a dialog, which
   forgets it when it closes. The download is a ZIP, saved from memory.
 - **Deleting the account** lists what goes, and what doesn't: replies by others
@@ -312,7 +324,7 @@ The API sends its own headers. These are for the pages, where scripts run
 | `style-src` | `'self' 'nonce-…'` | The same for inline styles |
 | `connect-src` | `'self'` and the API's origin | The pages talk to nothing else |
 | `img-src` | `'self' data: blob:` and the API's origin | Pictures are uploaded to the API and served by it, never loaded from another host. `blob:` is the preview of a picture chosen for upload |
-| `font-src` | `'self'` | `next/font` downloads the fonts when the site is built and serves them from this origin, so browsers never contact Google |
+| `font-src` | `'self'` | The fonts are files in `app/fonts/`, served from this origin; neither the build nor browsers contact Google |
 | `frame-ancestors` | `'none'` | No other site can show these pages in a frame (clickjacking) |
 | `object-src`, `base-uri` | `'none'` | No plugins, no rewritten base URL |
 | `form-action` | `'self'` | Forms post nowhere else |
@@ -364,21 +376,31 @@ correctly for every answer the API can give, including errors, rate limits
 and repeated clicks. They do not show that the frontend and the API work
 together; that is for end-to-end tests against a running backend.
 
+Fill a field with `fill()` from `test/user.ts`, which pastes the text in one
+input event. `user.type` re-renders the form once per character, and that made
+the form tests slow enough to pass Vitest's 5-second limit on a busy machine.
+Type only where the keystrokes are what is tested, such as the code input or a
+character counter.
+
 ## Dependency audit
 
-`npm audit` reports one advisory, left open on purpose:
-[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), a
-denial of service through crafted glob patterns in `minimatch` 10. It comes
-in only with ESLint, a development dependency (`eslint-config-next` →
-`typescript-eslint` → `@typescript-eslint/typescript-estree`), and npm counts
-it once for each package on that path.
+CI runs `npm audit --omit=dev --audit-level=low` on every push and pull request
+and once a week (job Dependency audit in `.github/workflows/ci.yml`). It fails on
+any known advisory in what the pages need, and today finds none.
 
-It can't be reached here: `typescript-estree` matches globs only for
-`parserOptions.projectService.allowDefaultProject`, which our ESLint config
-doesn't set, and only against patterns from that config. The fix is in
-`minimatch` 11, which no `typescript-eslint` release accepts yet (November
-2026); the finding goes away with the first one that does. `npm audit fix
---force` doesn't fix it: it would downgrade `eslint-config-next` to 15.
+The full `npm audit`, development dependencies included, reports one advisory,
+left open until its fix has been out for 14 days:
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+command injection in `cross-spawn` when it spawns batch files on Windows. It
+comes in only with ESLint (`eslint` → `cross-spawn` 7.0.6), which runs here on
+macOS and Linux. The fix, 7.1.0, was published on 2026-11-28, so it can be taken
+from 2026-12-12.
+
+The two `minimatch` advisories that came in with ESLint,
+[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) and
+[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), are
+fixed: `typescript-eslint` 8.73.0 accepts `minimatch` 11, and the lock holds
+11.0.9.
 
 `vite` is listed only so that the `"$vite"` override holds vitest's copy at
 `^7.3.7`, the first release without

@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import passwords
 from app.core.config import settings
 from app.core.security import generate_token, hash_token, verify_password
 from app.models import PasswordResetToken, User, UserSession
@@ -21,6 +22,15 @@ from helpers import (
 
 NEW_PASSWORD = "a brand new passphrase"
 INVALID_TOKEN = {"detail": "Invalid or expired password reset token."}
+TOO_EASY = {
+    "detail": [
+        {
+            "loc": ["body", "new_password"],
+            "msg": f"Value error, {passwords.TOO_EASY_TO_GUESS}",
+            "type": "value_error",
+        }
+    ]
+}
 
 
 def forgot(client: TestClient, email: str = "alice@example.com"):
@@ -288,6 +298,40 @@ def test_new_password_must_satisfy_the_password_policy(
     assert raw_token not in response.text
     assert session.scalars(select(PasswordResetToken)).one().used_at is None
     assert reset(client, raw_token).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "new_password",
+    ["manchesterunited", "ManchesterUnited", "alicealicealice!", "alice@example.com"],
+)
+def test_common_or_self_made_new_password_is_refused_and_the_link_still_works(
+    client: TestClient,
+    make_client,
+    session: Session,
+    alice_account: User,
+    raw_token: str,
+    new_password: str,
+) -> None:
+    laptop = make_client()
+    log_in(laptop)
+
+    response = reset(client, raw_token, new_password)
+
+    assert response.status_code == 422
+    assert response.json() == TOO_EASY
+    assert session.scalars(select(PasswordResetToken)).one().used_at is None
+    assert laptop.get("/auth/me").status_code == 200
+    assert log_in(make_client()).status_code == 200
+    assert reset(client, raw_token).status_code == 200
+
+
+def test_self_made_password_is_checked_only_once_the_link_is_valid(
+    client: TestClient, alice_account: User
+) -> None:
+    response = reset(client, generate_token(), "alicealicealice!")
+
+    assert response.status_code == 400
+    assert response.json() == INVALID_TOKEN
 
 
 @pytest.mark.parametrize(

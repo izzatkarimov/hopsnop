@@ -10,6 +10,7 @@ import { Notice } from "@/components/ui/notice";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import { changePassword, isWrongCurrentPasswordError } from "@/lib/auth";
 import {
+  PASSWORD_ADVICE,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   validateNewPassword,
@@ -172,7 +173,7 @@ export function PasswordDialog({ onChanged, onClose }: PasswordDialogProps) {
         <PasswordField
           label="New password"
           autoComplete="new-password"
-          hint={`Use ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters.`}
+          hint={`Use ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters. ${PASSWORD_ADVICE}`}
           {...fieldProps("newPassword")}
         />
         <PasswordField

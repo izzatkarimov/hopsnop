@@ -34,6 +34,27 @@ requirements.txt` keeps the two files identical where they overlap. To move
 one indirect package, add `--upgrade-package starlette` (or
 `starlette==1.10.0`) to both commands. Then run the tests again.
 
+**The audit's tool.** `requirements-audit.in` holds pip-audit, which CI runs
+against `requirements.txt` (job Dependency audit in `.github/workflows/ci.yml`).
+It is locked in a file of its own, so it never enters the environment the
+tests run in. `--exclude-newer` takes the moment 14 days before the lock is
+made, so nothing newer can enter it; the file has no header, and this command
+is the record of how it was made:
+
+```bash
+uv pip compile requirements-audit.in --universal --generate-hashes --python-version 3.12 --exclude-newer 2026-11-18T11:24:26Z --no-header -o requirements-audit.txt
+```
+
+To run the audit by hand, in a virtual environment of its own:
+
+```bash
+pip install --require-hashes -r requirements-audit.txt
+pip-audit --disable-pip --strict -r requirements.txt   # exit 1 on any known advisory
+```
+
+It reads the hashed lock as it is, without installing or resolving anything.
+The dev lock files aren't audited in CI, like the frontend's dev dependencies.
+
 ## Database
 
 The schema is defined by the SQLAlchemy models in `app/models/` and managed
@@ -120,7 +141,7 @@ defined.
 | `SESSION_LAST_USED_INTERVAL_SECONDS` | `300` | Minimum time between writes of `sessions.last_used_at` |
 | `EMAIL_VERIFICATION_TOKEN_LIFETIME_HOURS` | `24` | Validity of a verification link |
 | `PASSWORD_RESET_TOKEN_LIFETIME_MINUTES` | `30` | Validity of a password reset link |
-| `PASSWORD_MIN_LENGTH` | `12` | Minimum password length (cannot be set below 8) |
+| `PASSWORD_MIN_LENGTH` | `15` | Minimum length of a new password, from 8 to 128, see [Passwords](#passwords) |
 | `MAX_REQUEST_BODY_BYTES` | `65536` | Largest request body that is read |
 | `IMAGE_STORAGE_PATH` | `media` | Folder the picture files are kept in, see [Pictures](#pictures) |
 | `MAX_IMAGE_UPLOAD_BYTES` | `10485760` | Largest picture file that is accepted (10 MiB) |
@@ -205,9 +226,60 @@ decides whether a request is authenticated.
 ### Passwords
 
 Passwords are hashed with Argon2id (`argon2-cffi`, RFC 9106 parameters), with a
-random salt per hash. The only policy is a length between `PASSWORD_MIN_LENGTH`
-and 128 characters. Hashes made with older parameters are upgraded at the next
+random salt per hash. Hashes made with older parameters are upgraded at the next
 successful login.
+
+A new password, at registration, change or reset, follows
+[NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), section
+3.1.1.2 (`app/core/passwords.py`):
+
+- **Length.** At least `PASSWORD_MIN_LENGTH` characters and at most 128. The
+  default, 15, is NIST's minimum for a password that is the only factor, which it
+  is here unless the user turns on two-factor login. The setting can't go below 8,
+  NIST's minimum with a second factor, or above 128. A character is a Unicode code
+  point, so an emoji counts as one, and no kinds of characters are required.
+- **Not a common password.** The whole password is compared with a
+  [list](#the-list-of-common-passwords), ignoring case, character width (NFKC)
+  and spaces around it. A password that only contains a listed one is fine.
+- **Not made from the account.** The username, the email address, the part of it
+  before the `@` (from 3 characters) and the name Hopsnop don't count towards the
+  length: once every occurrence of them is taken out, ignoring case, what is left
+  must still be long enough. `alice_92alice_92`, `Alice_92!!!!!!!!` and
+  `alice_92@example.com` are refused, `alice_92 likes long walks` is not.
+  Registration takes the username and address from the request and looks nothing
+  up, so the answer says nothing about other accounts.
+
+Either refusal is a `422` on the password field, with one message for both. It
+gives the reasons without saying which one applied, and suggests a few unrelated
+words. A change refused this way costs no attempt from the
+[limit](#rate-limiting), and a reset refused this way leaves the link usable.
+
+Only a new password is held to these rules. Login and every request that asks
+for the current password accept any password of 1 to 128 characters, so one
+chosen under an older, shorter rule keeps working.
+
+#### The list of common passwords
+
+It is Django's: `django/contrib/auth/common-passwords.txt.gz` at commit
+[`727731d`](https://github.com/django/django/blob/727731d76d9dfd5304d536478d862778f6dd6d9b/django/contrib/auth/common-passwords.txt.gz)
+(2025-02-18), under Django's BSD-3-Clause licence, which is shipped beside it in
+`app/core/common_passwords/`. Royce Williams made it from the 20,000 most common
+passwords in [Have I Been Pwned](https://haveibeenpwned.com/Passwords)'s Pwned
+Passwords, version 6, recovered from their hashes; Django lowercased them and
+removed duplicates, leaving 19,640.
+
+It is shipped compressed, byte for byte as Django ships it. `tests/test_passwords.py`
+hashes the file and compares the SHA-256 with
+`3c1baed62596de36860824eb3f436d5932d37ca8b06e59df78f5a44ec175afe4`, so any change
+to it fails the tests. When the list is loaded, entries shorter than 8 characters
+are left out, since no password that short can be chosen. Nothing is sent
+anywhere to check a password.
+
+At 15 characters, length does most of the work: 48 entries are that long, such as
+`1q2w3e4r5t6y7u8i` and `manchesterunited`. The list matters more where the
+minimum is set lower: 8,354 entries have 8 characters or more. NIST notes that a
+much longer list adds little, because online guessing is already
+[limited](#rate-limiting).
 
 `POST /auth/change-password` takes `current_password` and `new_password` from
 a signed-in, verified user. A wrong current password is a `400`, and such
@@ -362,7 +434,7 @@ all of it or none of it:
 | Follows, in both directions | Removed |
 | Stories, expired ones included, and who viewed them | Removed |
 | Views the account made of others' stories | Removed |
-| Rate-limit counters under its username, its email and its id (wrong passwords, exports, uploads, registration notices, wrong two-factor codes) | Removed |
+| Rate-limit counters under its username, its email and its id (wrong passwords, exports, uploads, profile edits, registration notices, wrong two-factor codes) | Removed |
 | Its two-factor secret, recovery codes and open login challenge | Removed |
 | Records of the [emails queued](#rate-limiting) to its address | Both keyed hashes blanked. A time with nothing attached stays for up to 24 hours, because that email still counts toward the day's total |
 
@@ -568,8 +640,8 @@ same-origin requests such as those from `/docs` are rejected.
 
 ### Rate limiting
 
-The endpoints that check a secret, send an email or take a picture are rate
-limited. A request
+The endpoints that check a secret, send an email, take a picture or change a
+profile are rate limited. A request
 over a limit is answered with `429` and a `Retry-After` header, the same
 answer whichever limit it was; only the limits on emails sent are silent (see
 below). The header is exposed to the frontend
@@ -592,10 +664,13 @@ below). The header is exposed to the frontend
 | | emails, silently | the whole site | `EMAILS_PER_DAY` | 80 |
 | `POST /auth/verify-email`, `/auth/reset-password` | requests | address | `TOKEN_REDEMPTIONS_PER_IP` | 10 each |
 | `PUT /users/me/avatar`, `POST /stories` | uploads | account | `IMAGE_UPLOADS_PER_ACCOUNT` | 20 together |
+| `PATCH /users/me` | edits that pass validation | account | `PROFILE_EDITS_PER_ACCOUNT` | 10 |
 
 Every picture upload is counted, accepted or not: decoding and redrawing a
 picture is the most work one request can ask of the server, and a refused
-file has cost it all the same.
+file has cost it all the same. A profile edit is counted once its body is valid,
+because only then is anything written; the limit stops one account from changing
+its name as fast as it can send requests.
 
 All of them count within one window, `RATE_LIMIT_WINDOW_MINUTES` (15). A
 window starts with the first request counted and ends that long after;
@@ -876,6 +951,10 @@ service also refuses to write any column outside these two.
 
 The endpoint takes no user identifier. It always edits the authenticated user,
 so there is no way to address someone else's profile.
+
+Edits are [limited](#rate-limiting) per account, 10 in a window by default
+(`PROFILE_EDITS_PER_ACCOUNT`). Past that the answer is `429` with `Retry-After`;
+a request refused for its body is not counted.
 
 ### Picture
 

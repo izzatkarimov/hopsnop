@@ -72,6 +72,11 @@ npm test
 npm run build
 ```
 
+The dependency audit, which CI also runs once a week, checks what production
+installs against known advisories: `npm audit --omit=dev` for the frontend, and
+pip-audit for the backend's `requirements.txt`, run as described in
+[backend/README.md, Dependencies](backend/README.md#dependencies).
+
 ## API types
 
 The frontend's API types are checked against the backend's OpenAPI schema

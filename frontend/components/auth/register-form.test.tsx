@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { api, deferred, json } from "@/test/api";
+import { TOO_EASY_TO_GUESS, passwordTooEasy } from "@/test/fixtures";
+import { fill } from "@/test/user";
 import { RegisterForm } from "./register-form";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -33,10 +35,10 @@ function setup() {
 
 type Fields = ReturnType<typeof setup>;
 
-async function fill(fields: Fields, values: Partial<typeof VALID> = {}) {
+async function fillForm(fields: Fields, values: Partial<typeof VALID> = {}) {
   const all = { ...VALID, ...values };
   for (const name of ["displayName", "username", "email", "password"] as const) {
-    if (all[name]) await fields.user.type(fields[name], all[name]);
+    if (all[name]) await fill(fields.user, fields[name], all[name]);
   }
 }
 
@@ -60,7 +62,9 @@ describe("RegisterForm", () => {
     const { username, password } = setup();
 
     expect(username).toHaveAccessibleDescription("3 to 30 letters, numbers or underscores.");
-    expect(password).toHaveAccessibleDescription("At least 12 characters.");
+    expect(password).toHaveAccessibleDescription(
+      "At least 15 characters. Not a common password, your username or your email.",
+    );
   });
 
   it.each([
@@ -68,10 +72,10 @@ describe("RegisterForm", () => {
     ["username", { username: "ab" }, "Use 3 to 30 letters, numbers or underscores."],
     ["username", { username: "no spaces" }, "Use 3 to 30 letters, numbers or underscores."],
     ["email", { email: "not-an-email" }, "Enter a valid email address."],
-    ["password", { password: "too short" }, "Use at least 12 characters."],
+    ["password", { password: "too short" }, "Use at least 15 characters."],
   ] as const)("refuses an invalid %s before sending", async (field, values, message) => {
     const fields = setup();
-    await fill(fields, values);
+    await fillForm(fields, values);
 
     await fields.user.click(fields.submit);
 
@@ -83,7 +87,7 @@ describe("RegisterForm", () => {
   it("sends trimmed details and the password as typed, then moves on without saying anything about the address", async () => {
     api.on("POST", "/auth/register", ACCEPTED);
     const fields = setup();
-    await fill(fields);
+    await fillForm(fields);
 
     await fields.user.click(fields.submit);
 
@@ -103,7 +107,7 @@ describe("RegisterForm", () => {
   it("shows a taken username on its field", async () => {
     api.on("POST", "/auth/register", json(409, { detail: "Username already in use." }));
     const fields = setup();
-    await fill(fields);
+    await fillForm(fields);
 
     await fields.user.click(fields.submit);
 
@@ -121,13 +125,27 @@ describe("RegisterForm", () => {
       }),
     );
     const fields = setup();
-    await fill(fields);
+    await fillForm(fields);
 
     await fields.user.click(fields.submit);
 
     await waitFor(() =>
       expect(fields.email).toHaveAccessibleDescription("That domain cannot receive email."),
     );
+  });
+
+  it("shows the backend's refusal of a too easy password on that field, and keeps it", async () => {
+    api.on("POST", "/auth/register", passwordTooEasy("password"));
+    const fields = setup();
+    await fillForm(fields, { password: "test_viewer 2026 2026" });
+
+    await fields.user.click(fields.submit);
+
+    await waitFor(() => expect(fields.password).toHaveAccessibleDescription(TOO_EASY_TO_GUESS));
+    expect(fields.password).toHaveFocus();
+    expect(fields.password).toHaveValue("test_viewer 2026 2026");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -142,7 +160,7 @@ describe("RegisterForm", () => {
   ])("explains %s for the whole form", async (_, reply, message) => {
     api.on("POST", "/auth/register", reply);
     const fields = setup();
-    await fill(fields);
+    await fillForm(fields);
 
     await fields.user.click(fields.submit);
 
@@ -155,7 +173,7 @@ describe("RegisterForm", () => {
     const answer = deferred();
     api.on("POST", "/auth/register", answer.reply);
     const fields = setup();
-    await fill(fields);
+    await fillForm(fields);
 
     await fields.user.click(fields.submit);
     fireEvent.submit(fields.submit.closest("form")!);
@@ -181,7 +199,7 @@ describe("RegisterForm: one registration at a time", () => {
     const answer = deferred();
     api.on("POST", "/auth/register", answer.reply);
     const fields = setup();
-    await fill(fields);
+    await fillForm(fields);
 
     submitTwiceAtOnce(fields.submit.closest("form")!);
 
@@ -196,7 +214,7 @@ describe("RegisterForm: one registration at a time", () => {
   it("lets the user try again after a failed registration", async () => {
     api.on("POST", "/auth/register", json(500, { detail: "Internal server error." }), ACCEPTED);
     const fields = setup();
-    await fill(fields);
+    await fillForm(fields);
 
     await fields.user.click(fields.submit);
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
@@ -209,10 +227,10 @@ describe("RegisterForm: one registration at a time", () => {
   it("sends the registration once a refused field is corrected", async () => {
     api.on("POST", "/auth/register", ACCEPTED);
     const fields = setup();
-    await fill(fields, { password: "too short" });
+    await fillForm(fields, { password: "too short" });
 
     await fields.user.click(fields.submit);
-    expect(fields.password).toHaveAccessibleDescription("Use at least 12 characters.");
+    expect(fields.password).toHaveAccessibleDescription("Use at least 15 characters.");
     await fields.user.type(fields.password, " and longer now");
     await fields.user.click(fields.submit);
 

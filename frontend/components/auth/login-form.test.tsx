@@ -5,6 +5,7 @@ import { api, deferred, json, networkError } from "@/test/api";
 import { LOGIN_CHALLENGE } from "@/test/fixtures";
 import { account, authState } from "@/test/render";
 import { renderSignedOut, renderWithSessionCheck } from "@/test/session";
+import { fill } from "@/test/user";
 import { GuestOnly } from "./guest-only";
 import { LoginForm } from "./login-form";
 
@@ -50,8 +51,8 @@ describe("LoginForm", () => {
     ["only spaces as the username", "   ", "a password"],
   ])("asks for both fields when given %s, and sends nothing", async (_, identifier, password) => {
     const { user, submit, ...input } = await setup();
-    if (identifier) await user.type(input.identifier, identifier);
-    if (password) await user.type(input.password, password);
+    if (identifier) await fill(user, input.identifier, identifier);
+    if (password) await fill(user, input.password, password);
 
     await user.click(submit);
 
@@ -65,8 +66,8 @@ describe("LoginForm", () => {
     api.on("POST", "/auth/login", json(200, account));
     const { user, identifier, password, submit } = await setup();
 
-    await user.type(identifier, "  test_viewer  ");
-    await user.type(password, " pass word ");
+    await fill(user, identifier, "  test_viewer  ");
+    await fill(user, password, " pass word ");
     await user.click(submit);
 
     await waitFor(() => expect(authState()).toBe("authenticated"));
@@ -83,8 +84,8 @@ describe("LoginForm", () => {
   ])("gives one answer for %s", async (_, reply) => {
     api.on("POST", "/auth/login", reply);
     const { user, identifier, password, submit } = await setup();
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "wrong password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "wrong password");
 
     await user.click(submit);
 
@@ -96,8 +97,8 @@ describe("LoginForm", () => {
   it("tells a user whose email address is not verified how to verify it", async () => {
     api.on("POST", "/auth/login", json(403, { detail: "Email address is not verified." }));
     const { user, identifier, password, submit } = await setup();
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "right password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "right password");
 
     await user.click(submit);
 
@@ -121,8 +122,8 @@ describe("LoginForm", () => {
   ])("explains %s", async (_, reply, message) => {
     api.on("POST", "/auth/login", reply);
     const { user, identifier, password, submit } = await setup();
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "a password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "a password");
 
     await user.click(submit);
 
@@ -134,8 +135,8 @@ describe("LoginForm", () => {
     const answer = deferred();
     api.on("POST", "/auth/login", answer.reply);
     const { user, identifier, password, submit } = await setup();
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "a password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "a password");
 
     await user.click(submit);
     fireEvent.submit(submit.closest("form")!);
@@ -155,8 +156,8 @@ describe("LoginForm", () => {
     const { user, identifier, password, submit } = fields();
     expect(authState()).toBe("loading");
 
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "a password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "a password");
     await user.click(submit);
     await waitFor(() => expect(authState()).toBe("authenticated"));
 
@@ -194,8 +195,8 @@ describe("LoginForm: one login at a time", () => {
     const answer = deferred();
     api.on("POST", "/auth/login", answer.reply);
     const { user, identifier, password, submit } = await setup();
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "a password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "a password");
 
     submitTwiceAtOnce(submit.closest("form")!);
 
@@ -215,8 +216,8 @@ describe("LoginForm: one login at a time", () => {
       json(200, account),
     );
     const { user, identifier, password, submit } = await setup();
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "a password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "a password");
 
     await user.click(submit);
     expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect username, email or password.");
@@ -232,8 +233,8 @@ describe("LoginForm: one login at a time", () => {
 
     await user.click(submit);
     expect(screen.getByRole("alert")).toHaveTextContent("Enter your username or email and your password.");
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "a password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "a password");
     await user.click(submit);
 
     await waitFor(() => expect(authState()).toBe("authenticated"));
@@ -247,8 +248,8 @@ const codeRequests = () => api.calls("POST", "/auth/login/two-factor");
 async function reachCodeStep() {
   api.on("POST", "/auth/login", json(202, LOGIN_CHALLENGE));
   const { user, identifier, password, submit } = await setup();
-  await user.type(identifier, "test_viewer");
-  await user.type(password, "right password");
+  await fill(user, identifier, "test_viewer");
+  await fill(user, password, "right password");
   await user.click(submit);
   await screen.findByRole("heading", { name: "Two-factor login" });
   return {
@@ -380,7 +381,7 @@ describe("LoginForm: two-factor login", () => {
     await waitFor(() => expect(passwordStepHeading()).toHaveFocus());
 
     api.on("POST", "/auth/login", json(200, account));
-    await user.type(screen.getByLabelText("Password"), "right password");
+    await fill(user, screen.getByLabelText("Password"), "right password");
     await user.click(screen.getByRole("button", { name: "Log in" }));
 
     await waitFor(() => expect(authState()).toBe("authenticated"));
@@ -429,7 +430,7 @@ describe("LoginForm: two-factor login", () => {
     api.on("POST", "/auth/login", json(202, newChallenge));
     api.on("POST", "/auth/login/two-factor", json(200, account));
 
-    await user.type(screen.getByLabelText("Password"), "right password");
+    await fill(user, screen.getByLabelText("Password"), "right password");
     await user.click(screen.getByRole("button", { name: "Log in" }));
     const code = await screen.findByLabelText("Code");
     expect(code).toHaveValue("");
@@ -523,8 +524,8 @@ describe("LoginForm: the form", () => {
   it("marks neither field after wrong credentials, as that would say which one was wrong", async () => {
     api.on("POST", "/auth/login", json(401, { detail: "Invalid username/email or password." }));
     const { user, identifier, password, submit } = await setup();
-    await user.type(identifier, "test_viewer");
-    await user.type(password, "wrong password");
+    await fill(user, identifier, "test_viewer");
+    await fill(user, password, "wrong password");
 
     await user.click(submit);
 

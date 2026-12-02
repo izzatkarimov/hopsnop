@@ -2,7 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 import { api, deferred, json, networkError, noContent } from "@/test/api";
 import { authState } from "@/test/render";
-import { fill, renderSettings } from "@/test/settings";
+import { renderSettings } from "@/test/settings";
+import { fill } from "@/test/user";
 
 // RequireAuth uses the App Router, which only exists in a running Next.js app.
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));

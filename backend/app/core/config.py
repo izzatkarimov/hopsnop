@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.passwords import PASSWORD_MIN_LENGTH_FLOOR
+from app.core.security import PASSWORD_MAX_LENGTH
+
 
 # Development-only defaults; production refuses to start with either.
 _DEVELOPMENT_FRONTEND_URL = "http://localhost:3000"
@@ -49,8 +52,10 @@ class Settings(BaseSettings):
     email_verification_token_lifetime_hours: int = Field(default=24, gt=0)
     password_reset_token_lifetime_minutes: int = Field(default=30, gt=0)
 
-    # Length is the only rule; the floor stops configuration from gutting it.
-    password_min_length: int = Field(default=12, ge=8)
+    # 15 is NIST's minimum for a password used alone; above the maximum none would fit.
+    password_min_length: int = Field(
+        default=15, ge=PASSWORD_MIN_LENGTH_FLOOR, le=PASSWORD_MAX_LENGTH
+    )
 
     # HMAC key, so counters hold no addresses or identifiers; required in production.
     rate_limit_secret: SecretStr | None = None
@@ -110,6 +115,8 @@ class Settings(BaseSettings):
     max_image_upload_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
     # Avatars and stories together: decoding is the costliest work a request can ask.
     image_uploads_per_account: int = Field(default=20, gt=0)
+    # PATCH /users/me; otherwise a name could change as fast as requests can be sent.
+    profile_edits_per_account: int = Field(default=10, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",

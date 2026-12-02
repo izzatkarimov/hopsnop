@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import passwords
 from app.core.config import settings
 from app.core.security import hash_token, verify_password
 from app.main import app
@@ -28,6 +29,15 @@ NOT_AUTHENTICATED = {"detail": "Not authenticated."}
 WRONG_PASSWORD = {"detail": "Current password is incorrect."}
 CHANGED = {"message": "Password has been changed."}
 FOREIGN_ORIGIN = "https://evil.example"
+TOO_EASY = {
+    "detail": [
+        {
+            "loc": ["body", "new_password"],
+            "msg": f"Value error, {passwords.TOO_EASY_TO_GUESS}",
+            "type": "value_error",
+        }
+    ]
+}
 
 
 def change(
@@ -192,6 +202,30 @@ def test_new_password_is_held_to_the_password_policy(
     assert response.status_code == 422
     assert stored_hash(session, alice_account) == before
     assert log_in(alice_client).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "new_password",
+    ["manchesterunited", "1Q2W3E4R5T6Y7U8I", "alicealicealice!", "alice@example.com"],
+)
+def test_common_or_self_made_new_password_is_refused_and_costs_no_attempt(
+    alice_client: TestClient,
+    make_client,
+    session: Session,
+    alice_account: User,
+    new_password: str,
+) -> None:
+    other = make_client()
+    log_in(other)
+    before = stored_hash(session, alice_account)
+
+    response = change(alice_client, new_password=new_password)
+
+    assert response.status_code == 422
+    assert response.json() == TOO_EASY
+    assert not failures_counted(session, alice_account)
+    assert stored_hash(session, alice_account) == before
+    assert other.get("/auth/me").status_code == 200
 
 
 def test_policy_is_the_one_registration_and_reset_use() -> None:

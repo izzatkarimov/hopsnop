@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 deploy=$(dirname "$here")
 project=hopsnop-localtest
 restored=hopsnop-restoretest
-canary=caddy@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+canary=caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 work=$(mktemp -d)
 failures=0
 

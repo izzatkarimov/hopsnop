@@ -2,7 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ZIP_BYTES, api, deferred, json, networkError, zip } from "@/test/api";
 import { authState } from "@/test/render";
-import { fill, fakeDownloads, renderSettings } from "@/test/settings";
+import { fakeDownloads, renderSettings } from "@/test/settings";
+import { fill } from "@/test/user";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));

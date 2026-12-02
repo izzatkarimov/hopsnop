@@ -1,8 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { api, deferred, json, networkError } from "@/test/api";
+import { TOO_EASY_TO_GUESS, passwordTooEasy } from "@/test/fixtures";
 import { authState } from "@/test/render";
-import { fill, other, current as thisSession, renderSettings } from "@/test/settings";
+import { other, current as thisSession, renderSettings } from "@/test/settings";
+import { fill } from "@/test/user";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -41,7 +43,9 @@ describe("PasswordDialog", () => {
     const { user, dialog, current, next } = await setup();
 
     expect(current).toHaveFocus();
-    expect(next).toHaveAccessibleDescription("Use 12 to 128 characters.");
+    expect(next).toHaveAccessibleDescription(
+      "Use 15 to 128 characters. Not a common password, your username or your email.",
+    );
     expect(dialog).toHaveTextContent("You stay logged in in this browser.");
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -93,7 +97,7 @@ describe("PasswordDialog", () => {
 
     await fields.user.click(fields.submit);
 
-    expect(fields.next).toHaveAccessibleDescription("Use at least 12 characters.");
+    expect(fields.next).toHaveAccessibleDescription("Use at least 15 characters.");
     expect(fields.next).toHaveFocus();
     expect(changeRequests()).toEqual([]);
   });
@@ -131,6 +135,19 @@ describe("PasswordDialog", () => {
     expect(fields.next).toHaveValue(NEW);
     expect(authState()).toBe("authenticated");
     expect(api.calls("GET", "/auth/sessions")).toHaveLength(1);
+  });
+
+  it("shows the backend's refusal of a too easy new password on that field, and keeps it", async () => {
+    api.on("POST", "/auth/change-password", passwordTooEasy("new_password"));
+    const fields = await setup();
+    await fillIn(fields, [CURRENT, "manchesterunited", "manchesterunited"]);
+
+    await fields.user.click(fields.submit);
+
+    await waitFor(() => expect(fields.next).toHaveAccessibleDescription(TOO_EASY_TO_GUESS));
+    expect(fields.next).toHaveFocus();
+    expect(fields.next).toHaveValue("manchesterunited");
+    expect(screen.getByRole("dialog", { name: "Change password" })).toBeInTheDocument();
   });
 
   it("shows the backend's own refusal of the new password on that field", async () => {

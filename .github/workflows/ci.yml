@@ -1,13 +1,16 @@
 # Every push to main and every pull request is checked here: the backend's
 # tests against a real PostgreSQL, the frontend's lint, types, tests and
-# production build, and whether the API types the frontend is checked against
-# are still the backend's.
+# production build, whether the API types the frontend is checked against
+# are still the backend's, and the dependencies against known advisories.
+# Once a week the audit runs alone, for advisories published since.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
 
 # The workflow reads the repository and nothing else.
 permissions:
@@ -15,12 +18,14 @@ permissions:
 
 # A newer push to the same branch makes an older run pointless.
 concurrency:
-  group: ci-${{ github.ref }}
+  # The event too, so the weekly audit never cancels a run for a push.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   backend:
     name: Backend tests
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -65,6 +70,7 @@ jobs:
 
   frontend:
     name: Frontend checks
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -90,6 +96,7 @@ jobs:
 
   api-contract:
     name: API types are current
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -121,3 +128,27 @@ jobs:
             echo "::error::The API changed but its schema or the frontend's types were not regenerated. See the root README, API types."
             exit 1
           fi
+
+  # Fails on any known advisory in what production installs; dev tools aren't checked.
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-audit.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The tool at its locked versions and hashes, kept apart from what it checks.
+      - run: pip install --require-hashes -r backend/requirements-audit.txt
+      - name: Python packages the API image installs
+        # Reads the hashed lock as it is; nothing is installed or resolved.
+        run: pip-audit --disable-pip --strict -r backend/requirements.txt
+      - name: npm packages the pages need
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=low

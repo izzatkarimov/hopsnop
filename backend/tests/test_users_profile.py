@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import User
 from helpers import SENSITIVE_KEYS, add_user, columns, follow, keys_in, recorded_selects
 
@@ -428,3 +429,37 @@ def test_unauthenticated_update_is_rejected_before_it_is_validated(
 ) -> None:
     assert patch(client, display_name="").status_code == 401
     assert client.patch("/users/me", json={}).status_code == 401
+
+
+def test_profile_edits_are_limited_per_account(
+    alice_client: TestClient,
+    bob_client: TestClient,
+    session: Session,
+    alice_account: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "profile_edits_per_account", 3)
+
+    accepted = [patch(alice_client, bio=f"Edit {n}").status_code for n in range(3)]
+    refused = patch(alice_client, bio="One too many")
+
+    assert accepted == [200, 200, 200]
+    assert refused.status_code == 429
+    assert int(refused.headers["retry-after"]) > 0
+    assert columns(session, alice_account)["bio"] == "Edit 2"
+    assert patch(bob_client, bio="Mine is separate").status_code == 200
+
+
+def test_refused_profile_edit_is_not_counted(
+    alice_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "profile_edits_per_account", 1)
+
+    invalid = [
+        patch(alice_client, display_name="").status_code,
+        alice_client.patch("/users/me", json={}).status_code,
+    ]
+
+    assert invalid == [422, 422]
+    assert patch(alice_client, bio="Counted").status_code == 200
+    assert patch(alice_client, bio="Over").status_code == 429
