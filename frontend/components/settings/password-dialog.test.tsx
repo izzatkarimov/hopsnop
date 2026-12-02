@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { api, deferred, json, networkError } from "@/test/api";
 import { TOO_EASY_TO_GUESS, passwordTooEasy } from "@/test/fixtures";
 import { authState } from "@/test/render";
-import { other, current as thisSession, renderSettings } from "@/test/settings";
+import { TWO_FACTOR_ON, other, current as thisSession, renderSettings } from "@/test/settings";
 import { fill } from "@/test/user";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
@@ -13,8 +13,11 @@ const CURRENT = "current password 1";
 const NEW = "a new password 2";
 const CHANGED = "Your password has been changed. Any other sessions have been logged out.";
 
-async function setup() {
-  const { user } = await renderSettings({ sessions: [[thisSession, other], [thisSession]] });
+async function setup({ twoFactorOn = false } = {}) {
+  const { user } = await renderSettings({
+    account: twoFactorOn ? TWO_FACTOR_ON : undefined,
+    sessions: [[thisSession, other], [thisSession]],
+  });
   await user.click(screen.getByRole("button", { name: "Change password" }));
   const dialog = screen.getByRole("dialog", { name: "Change password" });
   return {
@@ -230,5 +233,103 @@ describe("PasswordDialog", () => {
     await fields.user.click(fields.submit);
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
+  });
+});
+
+describe("PasswordDialog with two-factor login", () => {
+  const HINT = "Can't use the app? Enter one of your recovery codes instead.";
+  const MESSAGE = json(200, { message: "Password has been changed." });
+
+  it("asks for no code while it is off", async () => {
+    const { dialog } = await setup();
+
+    expect(within(dialog).queryByLabelText("Code")).not.toBeInTheDocument();
+  });
+
+  it("asks for a code right after the current password, and sends nothing without one", async () => {
+    const fields = await setup({ twoFactorOn: true });
+    const code = within(fields.dialog).getByLabelText("Code");
+    expect(code).toHaveAccessibleDescription(HINT);
+    expect(code.compareDocumentPosition(fields.current)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    expect(code.compareDocumentPosition(fields.next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await fillIn(fields);
+
+    await fields.user.click(fields.submit);
+
+    expect(code).toHaveAccessibleDescription(
+      "Enter a code from your authenticator app or a recovery code.",
+    );
+    expect(code).toHaveFocus();
+    expect(changeRequests()).toEqual([]);
+  });
+
+  it("sends the code as typed with the passwords", async () => {
+    api.on("POST", "/auth/change-password", MESSAGE);
+    const fields = await setup({ twoFactorOn: true });
+    await fillIn(fields);
+    await fill(fields.user, within(fields.dialog).getByLabelText("Code"), "123 456");
+
+    await fields.user.click(fields.submit);
+
+    await waitFor(() => expect(screen.getByText(CHANGED)).toBeInTheDocument());
+    expect(changeRequests().map((call) => call.body)).toEqual([
+      { current_password: CURRENT, new_password: NEW, code: "123 456" },
+    ]);
+  });
+
+  it("shows a refused code on the code field", async () => {
+    api.on("POST", "/auth/change-password", json(400, { detail: "Invalid code." }));
+    const fields = await setup({ twoFactorOn: true });
+    const code = within(fields.dialog).getByLabelText("Code");
+    await fillIn(fields);
+    await fill(fields.user, code, "123456");
+
+    await fields.user.click(fields.submit);
+
+    await waitFor(() =>
+      expect(code).toHaveAccessibleDescription("That code didn't work. Check it and try again."),
+    );
+    expect(code).toHaveFocus();
+    expect(fields.current).not.toBeInvalid();
+  });
+
+  it("shows a wrong current password on its field, not the code field", async () => {
+    api.on("POST", "/auth/change-password", json(400, { detail: "Current password is incorrect." }));
+    const fields = await setup({ twoFactorOn: true });
+    const code = within(fields.dialog).getByLabelText("Code");
+    await fillIn(fields, ["wrong password", NEW, NEW]);
+    await fill(fields.user, code, "123456");
+
+    await fields.user.click(fields.submit);
+
+    await waitFor(() =>
+      expect(fields.current).toHaveAccessibleDescription("Your current password is incorrect."),
+    );
+    expect(fields.current).toHaveFocus();
+    expect(code).not.toBeInvalid();
+    expect(code).toHaveAccessibleDescription(HINT);
+  });
+
+  it("asks for a code once the server does, when it was turned on elsewhere", async () => {
+    api.on(
+      "POST",
+      "/auth/change-password",
+      json(400, { detail: "Two-factor code required." }),
+      MESSAGE,
+    );
+    const fields = await setup();
+    await fillIn(fields);
+
+    await fields.user.click(fields.submit);
+
+    const code = await within(fields.dialog).findByLabelText("Code");
+    await waitFor(() => expect(code).toHaveFocus());
+    await fill(fields.user, code, "123456");
+    await fields.user.click(fields.submit);
+    await waitFor(() => expect(screen.getByText(CHANGED)).toBeInTheDocument());
+    expect(changeRequests().map((call) => call.body)).toEqual([
+      { current_password: CURRENT, new_password: NEW },
+      { current_password: CURRENT, new_password: NEW, code: "123456" },
+    ]);
   });
 });

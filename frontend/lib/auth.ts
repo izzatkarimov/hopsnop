@@ -34,10 +34,14 @@ export type LoginRequest = {
 export type ChangePasswordRequest = {
   current_password: string;
   new_password: string;
+  /** Only with two-factor login on. */
+  code?: string;
 };
 
 export type DeleteAccountRequest = {
   password: string;
+  /** Only with two-factor login on. */
+  code?: string;
 };
 
 /** Password right and two-factor login on: no session yet. */
@@ -74,6 +78,7 @@ const EMAIL_NOT_VERIFIED = "Email address is not verified.";
 const USERNAME_TAKEN = "Username already in use.";
 const CURRENT_PASSWORD_WRONG = "Current password is incorrect.";
 const INVALID_CODE = "Invalid code.";
+const TWO_FACTOR_CODE_REQUIRED = "Two-factor code required.";
 const INVALID_LOGIN_CHALLENGE = "Invalid or expired login challenge.";
 const TWO_FACTOR_ALREADY_ON = "Two-factor login is already on.";
 const TWO_FACTOR_OFF = "Two-factor login is off.";
@@ -187,21 +192,23 @@ export async function resetPassword(
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
+  code?: string,
 ): Promise<void> {
   await apiRequest<MessageResponse>("/auth/change-password", {
     method: "POST",
     body: {
       current_password: currentPassword,
       new_password: newPassword,
+      ...(code === undefined ? {} : { code }),
     } satisfies ChangePasswordRequest,
   });
 }
 
 /** The backend removes every session and clears this browser's cookie itself. */
-export async function deleteAccount(password: string): Promise<void> {
+export async function deleteAccount(password: string, code?: string): Promise<void> {
   await apiRequest<void>("/auth/delete-account", {
     method: "POST",
-    body: { password } satisfies DeleteAccountRequest,
+    body: { password, ...(code === undefined ? {} : { code }) } satisfies DeleteAccountRequest,
   });
 }
 
@@ -299,6 +306,11 @@ function isRefusal(error: unknown, kind: ApiErrorKind, message: string): boolean
 /** Also a code already used, or a wrong recovery code. */
 export function isInvalidCodeError(error: unknown): boolean {
   return isRefusal(error, "bad_request", INVALID_CODE);
+}
+
+/** Two-factor login is on, perhaps since this page loaded, and no code was sent. */
+export function isTwoFactorCodeRequiredError(error: unknown): boolean {
+  return isRefusal(error, "bad_request", TWO_FACTOR_CODE_REQUIRED);
 }
 
 /** Expired, voided by wrong codes, or replaced by a newer login. */

@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, PlainSerializer, SecretStr, WithJsonSchema
 
 from app.core.security import PASSWORD_MAX_LENGTH
+from app.schemas.auth import TwoFactorCode
 
 EXPORT_VERSION = 2
 
@@ -35,10 +36,12 @@ Timestamp = Annotated[
 
 
 class ExportRequest(BaseModel):
-    """Only the password: the session says whose data."""
+    """The password, and a code if it's on: the session says whose data."""
 
     # Checked against the account, not the policy for choosing one.
     password: Annotated[SecretStr, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
+    # Needed when two-factor login is on; ignored when it's off.
+    code: TwoFactorCode | None = None
 
 
 class ExportedAccount(BaseModel):

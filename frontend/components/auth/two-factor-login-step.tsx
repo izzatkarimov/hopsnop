@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
 import { IconBadge } from "@/components/ui/icon-badge";
 import { IconArrowLeft, IconShieldCheck } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
@@ -12,6 +11,7 @@ import { isInvalidCodeError, isInvalidLoginChallengeError } from "@/lib/auth";
 import { validateAppOrRecoveryCode } from "@/lib/auth-validation";
 import { useAuth } from "./auth-provider";
 import { AuthCard, AuthHeading } from "./auth-screen";
+import { TwoFactorCodeField } from "./two-factor-code-field";
 
 const CODE_FIELD = "code";
 
@@ -106,23 +106,14 @@ export function TwoFactorLoginStep({
 
         {formError && <Notice tone="error">{formError}</Notice>}
 
-        {/* No inputMode: a numeric keypad couldn't type a recovery code. */}
-        <Field
-          label="Code"
+        <TwoFactorCodeField
           name={CODE_FIELD}
-          appearance="code"
-          hint="Can't use the app? Enter one of your recovery codes instead."
           value={code}
           error={codeError}
-          onChange={(event) => {
-            setCode(event.target.value);
+          onChange={(value) => {
+            setCode(value);
             setCodeError(null);
           }}
-          autoComplete="one-time-code"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          required
         />
 
         <Button type="submit" variant="primary" size="lg" disabled={submitting}>

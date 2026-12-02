@@ -273,6 +273,7 @@ export function Settings() {
       )}
       {dialog?.name === "password" && (
         <PasswordDialog
+          twoFactorOn={twoFactor?.enabled ?? false}
           onChanged={() => {
             close();
             securityChanged(
@@ -306,6 +307,7 @@ export function Settings() {
       )}
       {dialog?.name === "export" && (
         <ExportDialog
+          twoFactorOn={twoFactor?.enabled ?? false}
           onSaved={(filename) => {
             close();
             setDataNotice(`Your download has started: ${filename}`);
@@ -314,7 +316,11 @@ export function Settings() {
         />
       )}
       {dialog?.name === "delete" && (
-        <DeleteAccountDialog onDownloadFirst={() => open("export")} onClose={close} />
+        <DeleteAccountDialog
+          twoFactorOn={twoFactor?.enabled ?? false}
+          onDownloadFirst={() => open("export")}
+          onClose={close}
+        />
       )}
     </>
   );

@@ -834,7 +834,11 @@ def test_a_password_change_voids_open_challenges_and_clears_the_counter(
 
     changed = alice_client.post(
         "/auth/change-password",
-        json={"current_password": PASSWORD, "new_password": NEW_PASSWORD},
+        json={
+            "current_password": PASSWORD,
+            "new_password": NEW_PASSWORD,
+            "code": enrolled.recovery_codes[0],
+        },
     )
 
     assert changed.status_code == 200
@@ -1281,11 +1285,15 @@ def test_no_response_after_the_setup_and_no_log_holds_the_secret_or_the_codes(
     me = alice_client.get("/users/me")
     auth_me = alice_client.get("/auth/me")
     sessions = alice_client.get("/auth/sessions")
-    exported = alice_client.post("/users/me/export", json={"password": PASSWORD})
+    now.advance(seconds=codes.STEP_SECONDS)
+    export_code = code_at(secret, now)
+    exported = alice_client.post(
+        "/users/me/export", json={"password": PASSWORD, "code": export_code}
+    )
     document, _ = unzip(exported)
 
     hashes = list(session.scalars(select(RecoveryCode.code_hash)))
-    secrets_here = [text, code, challenge, *recovery_codes, *hashes]
+    secrets_here = [text, code, export_code, challenge, *recovery_codes, *hashes]
     for answer in (login, wrong, right, me, auth_me, sessions):
         for secret_text in secrets_here:
             if answer is login and secret_text == challenge:
@@ -1327,9 +1335,13 @@ def test_the_export_says_whether_it_is_on_and_since_when(
 def test_the_export_gives_when_it_was_turned_on(
     alice_client: TestClient, session: Session, alice_account: User, now
 ) -> None:
-    turn_on(alice_client, now)
+    enrolled = turn_on(alice_client, now)
+    now.advance(seconds=codes.STEP_SECONDS)
+    code = code_at(enrolled.secret, now)
 
-    document, _ = unzip(alice_client.post("/users/me/export", json={"password": PASSWORD}))
+    document, _ = unzip(
+        alice_client.post("/users/me/export", json={"password": PASSWORD, "code": code})
+    )
 
     assert document["two_factor"]["enabled"] is True
     assert document["two_factor"]["enabled_at"]
@@ -1338,12 +1350,15 @@ def test_the_export_gives_when_it_was_turned_on(
 def test_deleting_the_account_removes_all_of_it_and_its_counters(
     alice_client: TestClient, make_client, session: Session, alice_account: User, now
 ) -> None:
-    turn_on(alice_client, now)
+    enrolled = turn_on(alice_client, now)
     other = make_client()
     second_step(other, challenge_for(other), NOT_A_CODE)
     alice_id = alice_account.id
 
-    answer = alice_client.post("/auth/delete-account", json={"password": PASSWORD})
+    answer = alice_client.post(
+        "/auth/delete-account",
+        json={"password": PASSWORD, "code": enrolled.recovery_codes[0]},
+    )
 
     assert answer.status_code == 204
     for model in (TwoFactorCredential, RecoveryCode, LoginChallenge):

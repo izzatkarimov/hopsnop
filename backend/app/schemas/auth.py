@@ -188,23 +188,27 @@ class ResetPasswordRequest(BaseModel):
     new_password: NewPassword
 
 
+# Six digits or a recovery code; which of them is decided where it is checked.
+TwoFactorCode = Annotated[SecretStr, Field(min_length=1, max_length=32)]
+
+
 class ChangePasswordRequest(BaseModel):
     # Checked against the account, not the policy for choosing one.
     current_password: Annotated[
         SecretStr, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
     ]
     new_password: NewPassword
+    # Needed when two-factor login is on; ignored when it's off.
+    code: TwoFactorCode | None = None
 
 
 class DeleteAccountRequest(BaseModel):
-    """Only the password: the session says which account."""
+    """The password, and a code if it's on: the session says which account."""
 
     # Checked against the account, not the policy for choosing one.
     password: Annotated[SecretStr, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
-
-
-# Six digits or a recovery code; which of them is decided where it is checked.
-TwoFactorCode = Annotated[SecretStr, Field(min_length=1, max_length=32)]
+    # Needed when two-factor login is on; ignored when it's off.
+    code: TwoFactorCode | None = None
 
 
 class TwoFactorPasswordRequest(BaseModel):

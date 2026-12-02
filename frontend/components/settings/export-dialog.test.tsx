@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ZIP_BYTES, api, deferred, json, networkError, zip } from "@/test/api";
 import { authState } from "@/test/render";
-import { fakeDownloads, renderSettings } from "@/test/settings";
+import { TWO_FACTOR_ON, fakeDownloads, renderSettings } from "@/test/settings";
 import { fill } from "@/test/user";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
@@ -21,8 +21,8 @@ afterEach(() => {
   files.restore();
 });
 
-async function setup() {
-  const { user } = await renderSettings();
+async function setup({ twoFactorOn = false } = {}) {
+  const { user } = await renderSettings({ account: twoFactorOn ? TWO_FACTOR_ON : undefined });
   await user.click(screen.getByRole("button", { name: "Download your data" }));
   const dialog = screen.getByRole("dialog", { name: "Download your data" });
   return {
@@ -188,5 +188,102 @@ describe("ExportDialog", () => {
 
     await waitFor(() => expect(authState()).toBe("unauthenticated"));
     expect(files.downloads).toEqual([]);
+  });
+});
+
+describe("ExportDialog with two-factor login", () => {
+  const HINT = "Can't use the app? Enter one of your recovery codes instead.";
+
+  it("asks for no code while it is off", async () => {
+    const { dialog } = await setup();
+
+    expect(within(dialog).queryByLabelText("Code")).not.toBeInTheDocument();
+  });
+
+  it("asks for a code while it is on, and sends nothing without one", async () => {
+    const { user, dialog, password, submit } = await setup({ twoFactorOn: true });
+    const code = within(dialog).getByLabelText("Code");
+    expect(code).toHaveAccessibleDescription(HINT);
+    await fill(user, password, PASSWORD);
+
+    await user.click(submit);
+
+    expect(code).toHaveAccessibleDescription(
+      "Enter a code from your authenticator app or a recovery code.",
+    );
+    expect(code).toHaveFocus();
+    expect(exportRequests()).toEqual([]);
+  });
+
+  it("sends the code as typed, a recovery code as well", async () => {
+    api.on("POST", "/users/me/export", zip(FILENAME));
+    const { user, dialog, password, submit } = await setup({ twoFactorOn: true });
+    await fill(user, password, PASSWORD);
+    await fill(user, within(dialog).getByLabelText("Code"), "abcd-efgh-jkmn-pqrs");
+
+    await user.click(submit);
+
+    await waitFor(() => expect(files.downloads).toHaveLength(1));
+    expect(exportRequests().map((call) => call.body)).toEqual([
+      { password: PASSWORD, code: "abcd-efgh-jkmn-pqrs" },
+    ]);
+  });
+
+  it("shows a refused code on the code field", async () => {
+    api.on("POST", "/users/me/export", json(400, { detail: "Invalid code." }));
+    const { user, dialog, password, submit } = await setup({ twoFactorOn: true });
+    const code = within(dialog).getByLabelText("Code");
+    await fill(user, password, PASSWORD);
+    await fill(user, code, "123456");
+
+    await user.click(submit);
+
+    await waitFor(() =>
+      expect(code).toHaveAccessibleDescription("That code didn't work. Check it and try again."),
+    );
+    expect(code).toHaveFocus();
+    expect(password).not.toBeInvalid();
+    expect(files.downloads).toEqual([]);
+  });
+
+  it("shows a wrong password on the password field, not the code field", async () => {
+    api.on("POST", "/users/me/export", json(400, { detail: "Current password is incorrect." }));
+    const { user, dialog, password, submit } = await setup({ twoFactorOn: true });
+    const code = within(dialog).getByLabelText("Code");
+    await fill(user, password, "wrong password");
+    await fill(user, code, "123456");
+
+    await user.click(submit);
+
+    await waitFor(() => expect(password).toHaveAccessibleDescription("Your password is incorrect."));
+    expect(password).toHaveFocus();
+    expect(code).not.toBeInvalid();
+    expect(code).toHaveAccessibleDescription(HINT);
+  });
+
+  it("asks for a code once the server does, when it was turned on elsewhere", async () => {
+    api.on(
+      "POST",
+      "/users/me/export",
+      json(400, { detail: "Two-factor code required." }),
+      zip(FILENAME),
+    );
+    const { user, dialog, password, submit } = await setup();
+    await fill(user, password, PASSWORD);
+
+    await user.click(submit);
+
+    const code = await within(dialog).findByLabelText("Code");
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(code).toHaveAccessibleDescription(
+      "Enter a code from your authenticator app or a recovery code.",
+    );
+    await fill(user, code, "123456");
+    await user.click(submit);
+    await waitFor(() => expect(files.downloads).toHaveLength(1));
+    expect(exportRequests().map((call) => call.body)).toEqual([
+      { password: PASSWORD },
+      { password: PASSWORD, code: "123456" },
+    ]);
   });
 });

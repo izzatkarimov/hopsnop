@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PasswordField } from "@/components/auth/password-field";
+import { TwoFactorCodeField } from "@/components/auth/two-factor-code-field";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { IconBadge } from "@/components/ui/icon-badge";
@@ -19,6 +20,7 @@ import {
 import { Notice } from "@/components/ui/notice";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import { deleteAccount, isWrongCurrentPasswordError } from "@/lib/auth";
+import { useStepUpCode } from "./use-step-up-code";
 
 const ERASED = [
   { icon: IconBubble, text: "Your posts, replies and stories" },
@@ -27,12 +29,18 @@ const ERASED = [
 ];
 
 type DeleteAccountDialogProps = {
+  /** Then a code is asked for as well. */
+  twoFactorOn: boolean;
   onDownloadFirst: () => void;
   onClose: () => void;
 };
 
 /** What it says happens is what the backend does (app/services/erasure.py). */
-export function DeleteAccountDialog({ onDownloadFirst, onClose }: DeleteAccountDialogProps) {
+export function DeleteAccountDialog({
+  twoFactorOn,
+  onDownloadFirst,
+  onClose,
+}: DeleteAccountDialogProps) {
   const { expireSession } = useAuth();
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -41,6 +49,7 @@ export function DeleteAccountDialog({ onDownloadFirst, onClose }: DeleteAccountD
   // A ref: `submitting` only changes on the next render.
   const inFlight = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const stepUp = useStepUpCode(twoFactorOn);
   const formId = useId();
 
   function showPasswordError(message: string) {
@@ -53,17 +62,23 @@ export function DeleteAccountDialog({ onDownloadFirst, onClose }: DeleteAccountD
     if (inFlight.current) return;
 
     setFormError(null);
-    if (password === "") {
-      showPasswordError("Enter your password.");
+    const missingPassword = password === "";
+    setPasswordError(missingPassword ? "Enter your password." : null);
+    const codeInvalid = stepUp.check();
+    if (missingPassword) {
+      passwordRef.current?.focus();
       return;
     }
-    setPasswordError(null);
+    if (codeInvalid) {
+      stepUp.focus();
+      return;
+    }
 
     inFlight.current = true;
     setSubmitting(true);
     try {
       // Sent exactly as typed.
-      await deleteAccount(password);
+      await deleteAccount(password, stepUp.sent());
     } catch (error) {
       inFlight.current = false;
       setSubmitting(false);
@@ -71,6 +86,7 @@ export function DeleteAccountDialog({ onDownloadFirst, onClose }: DeleteAccountD
         expireSession();
         return;
       }
+      if (stepUp.refused(error)) return;
       const rejected = isWrongCurrentPasswordError(error)
         ? "Your password is incorrect."
         : isApiError(error) && error.kind === "validation"
@@ -175,6 +191,7 @@ export function DeleteAccountDialog({ onDownloadFirst, onClose }: DeleteAccountD
           autoComplete="current-password"
           required
         />
+        {stepUp.shown && <TwoFactorCodeField name="deleteCode" {...stepUp.fieldProps} />}
       </form>
     </Dialog>
   );

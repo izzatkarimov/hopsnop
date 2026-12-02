@@ -45,6 +45,22 @@ def switch_on(account: Account) -> None:
         db.commit()
 
 
+def with_recovery_code(account: Account, recovery: str = "AAAA-BBBB-CCCC-DDDD") -> str:
+    with SessionLocal() as db:
+        db.add(
+            RecoveryCode(
+                user_id=account.id,
+                code_hash=codes.recovery_code_hash(account.id, recovery),
+            )
+        )
+        db.commit()
+    return recovery
+
+
+def export(client, given: str):
+    return client.post("/users/me/export", json={"password": PASSWORD, "code": given})
+
+
 def challenge_of(account: Account, number: int = 0) -> str:
     answer = log_in(account.client(number), account.name)
     assert answer.status_code == 202, answer.text
@@ -241,12 +257,15 @@ def test_a_second_step_during_a_deletion_finds_nothing_and_opens_nothing(
     owner = account()
     holder = signed_in(owner, 0)
     switch_on(owner)
+    recovery = with_recovery_code(owner)
     challenge = challenge_of(owner, 1)
     given = code()
     gate = stopped_after(monkeypatch, erasure, "erase_account")
 
     deleted, step, waited = one_after_the_other(
-        lambda: holder.post("/auth/delete-account", json={"password": PASSWORD}),
+        lambda: holder.post(
+            "/auth/delete-account", json={"password": PASSWORD, "code": recovery}
+        ),
         lambda: second_step(owner, 2, challenge, given),
         gate,
     )
@@ -257,3 +276,37 @@ def test_a_second_step_during_a_deletion_finds_nothing_and_opens_nothing(
     with SessionLocal() as db:
         for model in (TwoFactorCredential, RecoveryCode, LoginChallenge):
             assert db.scalar(select(func.count()).select_from(model)) == 0
+
+
+def test_one_code_given_to_two_exports_at_once_works_once(account) -> None:
+    owner = account()
+    clients = [signed_in(owner, n) for n in range(2)]
+    switch_on(owner)
+    given = code()
+
+    answers = at_once(2, lambda n: export(clients[n], given).status_code)
+
+    assert sorted(answers) == [200, 400]
+
+
+def test_one_recovery_code_for_an_export_and_a_login_at_once_works_once(
+    account,
+) -> None:
+    owner = account()
+    holder = signed_in(owner, 0)
+    switch_on(owner)
+    recovery = with_recovery_code(owner)
+    challenge = challenge_of(owner, 1)
+
+    exported, logged_in = at_once(
+        2,
+        lambda n: (
+            export(holder, recovery)
+            if n == 0
+            else second_step(owner, 2, challenge, recovery)
+        ).status_code,
+    )
+
+    assert sorted([exported, logged_in]) == [200, 400]
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(RecoveryCode)) == 0

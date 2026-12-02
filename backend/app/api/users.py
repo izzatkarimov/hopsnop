@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     File,
     HTTPException,
@@ -12,8 +13,16 @@ from fastapi import (
     status,
 )
 
-from app.api.auth import data_export_limit, password_confirmation_limits
+from app.api.auth import (
+    EmailSenderDep,
+    code_refused,
+    data_export_limit,
+    password_and_code_checked,
+    secret_or_none,
+    send_security_notice,
+)
 from app.api.deps import (
+    ClientAddress,
     CurrentSession,
     CurrentUser,
     DbSession,
@@ -132,26 +141,35 @@ def remove_my_avatar(user: CurrentUser, db: DbSession) -> MyProfileResponse:
 def export_my_data(
     data: ExportRequest,
     current: CurrentSession,
+    address: ClientAddress,
     db: DbSession,
+    email_sender: EmailSenderDep,
+    background_tasks: BackgroundTasks,
 ) -> Response:
-    """ZIP of data and pictures; needs the password; not a snapshot of one moment."""
-    # A place in both counters or neither: the wrong-password one and the exports one.
-    limits = [*password_confirmation_limits(current), data_export_limit(current)]
-    *confirmed, exported = rate_limit.count_all(db, limits)
+    """Password, and a code if it's on; a ZIP, not a snapshot of one moment."""
+    user_id = current.user_id
+    code = secret_or_none(data.code)
     try:
-        export = export_service.export_account(
-            db, current, password=data.password.get_secret_value()
+        # Counted with the rest, kept only for an export that was made.
+        export = password_and_code_checked(
+            db,
+            current,
+            address,
+            lambda: export_service.export_account(
+                db, current, password=data.password.get_secret_value(), code=code
+            ),
+            with_code=code is not None,
+            kept_on_success=[data_export_limit(current)],
         )
-    except auth_service.AccountNoLongerExistsError:
-        # Account removed meanwhile, counters included; don't leave new counts behind.
-        rate_limit.forget(db, limits)
-        raise
-    except auth_service.AuthError:
-        # No export came of it, so none is counted.
-        rate_limit.uncount_all(db, [exported])
-        raise
-    # The password was right, so this wasn't a guess.
-    rate_limit.uncount_all(db, confirmed)
+    except auth_service.InvalidCodeError as error:
+        return code_refused(db, error, user_id, email_sender, background_tasks)
+    if export.used_recovery_code:
+        send_security_notice(
+            db,
+            export.document.account.email,
+            email_sender.send_recovery_code_used,
+            background_tasks,
+        )
     name = export_service.archive_name(export)
     return Response(
         content=export_service.archive(export),

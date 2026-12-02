@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 import { api, deferred, json, networkError, noContent } from "@/test/api";
 import { authState } from "@/test/render";
-import { renderSettings } from "@/test/settings";
+import { TWO_FACTOR_ON, renderSettings } from "@/test/settings";
 import { fill } from "@/test/user";
 
 // RequireAuth uses the App Router, which only exists in a running Next.js app.
@@ -11,8 +11,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const PASSWORD = "my password 123";
 
-async function setup() {
-  const { user } = await renderSettings();
+async function setup({ twoFactorOn = false } = {}) {
+  const { user } = await renderSettings({ account: twoFactorOn ? TWO_FACTOR_ON : undefined });
   await user.click(screen.getByRole("button", { name: "Delete your account" }));
   const dialog = screen.getByRole("dialog", { name: "Delete your account?" });
   return {
@@ -191,5 +191,101 @@ describe("DeleteAccountDialog", () => {
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
     expect(authState()).toBe("unauthenticated");
+  });
+});
+
+describe("DeleteAccountDialog with two-factor login", () => {
+  const HINT = "Can't use the app? Enter one of your recovery codes instead.";
+
+  it("asks for no code while it is off", async () => {
+    const { dialog } = await setup();
+
+    expect(within(dialog).queryByLabelText("Code")).not.toBeInTheDocument();
+  });
+
+  it("asks for a code while it is on, and sends nothing without one", async () => {
+    const { user, dialog, password, submit } = await setup({ twoFactorOn: true });
+    const code = within(dialog).getByLabelText("Code");
+    expect(code).toHaveAccessibleDescription(HINT);
+    await fill(user, password, PASSWORD);
+
+    await user.click(submit);
+
+    expect(code).toHaveAccessibleDescription(
+      "Enter a code from your authenticator app or a recovery code.",
+    );
+    expect(code).toHaveFocus();
+    expect(deleteRequests()).toEqual([]);
+  });
+
+  it("sends the code as typed and ends the session once the account is gone", async () => {
+    api.on("POST", "/auth/delete-account", noContent());
+    const { user, dialog, password, submit } = await setup({ twoFactorOn: true });
+    await fill(user, password, PASSWORD);
+    await fill(user, within(dialog).getByLabelText("Code"), "ABCD-EFGH-JKMN-PQRS");
+
+    await user.click(submit);
+
+    await waitFor(() => expect(authState()).toBe("unauthenticated"));
+    expect(deleteRequests().map((call) => call.body)).toEqual([
+      { password: PASSWORD, code: "ABCD-EFGH-JKMN-PQRS" },
+    ]);
+  });
+
+  it("keeps the account and shows a refused code on the code field", async () => {
+    api.on("POST", "/auth/delete-account", json(400, { detail: "Invalid code." }));
+    const { user, dialog, password, submit } = await setup({ twoFactorOn: true });
+    const code = within(dialog).getByLabelText("Code");
+    await fill(user, password, PASSWORD);
+    await fill(user, code, "123456");
+
+    await user.click(submit);
+
+    await waitFor(() =>
+      expect(code).toHaveAccessibleDescription("That code didn't work. Check it and try again."),
+    );
+    expect(code).toHaveFocus();
+    expect(password).not.toBeInvalid();
+    expect(authState()).toBe("authenticated");
+  });
+
+  it("shows a wrong password on the password field, not the code field", async () => {
+    api.on("POST", "/auth/delete-account", json(400, { detail: "Current password is incorrect." }));
+    const { user, dialog, password, submit } = await setup({ twoFactorOn: true });
+    const code = within(dialog).getByLabelText("Code");
+    await fill(user, password, "wrong password");
+    await fill(user, code, "123456");
+
+    await user.click(submit);
+
+    await waitFor(() => expect(password).toHaveAccessibleDescription("Your password is incorrect."));
+    expect(password).toHaveFocus();
+    expect(code).not.toBeInvalid();
+    expect(code).toHaveAccessibleDescription(HINT);
+    expect(authState()).toBe("authenticated");
+  });
+
+  it("asks for a code once the server does, when it was turned on elsewhere", async () => {
+    api.on(
+      "POST",
+      "/auth/delete-account",
+      json(400, { detail: "Two-factor code required." }),
+      noContent(),
+    );
+    const { user, dialog, password, submit } = await setup();
+    await fill(user, password, PASSWORD);
+
+    await user.click(submit);
+
+    const code = await within(dialog).findByLabelText("Code");
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(authState()).toBe("authenticated");
+    await fill(user, code, "123456");
+    await user.click(submit);
+    await waitFor(() => expect(authState()).toBe("unauthenticated"));
+    expect(deleteRequests().map((call) => call.body)).toEqual([
+      { password: PASSWORD },
+      { password: PASSWORD, code: "123456" },
+    ]);
   });
 });

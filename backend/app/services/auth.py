@@ -63,6 +63,10 @@ class InvalidCodeError(AuthError):
     detail = "Invalid code."
 
 
+class TwoFactorCodeRequiredError(AuthError):
+    detail = "Two-factor code required."
+
+
 class InvalidLoginChallengeError(AuthError):
     """One answer for expired, used, voided and unknown."""
 
@@ -400,6 +404,22 @@ def disable_two_factor(
     return email
 
 
+def _second_factor(
+    db: Session, user_id: uuid.UUID, code: str | None, now: datetime
+) -> bool:
+    """Under the account's lock; with it on, a code too. True if a recovery code was spent."""
+    credential = two_factor.credential_of(db, user_id)
+    if not two_factor.is_on(credential):
+        return False
+    if code is None:
+        raise TwoFactorCodeRequiredError
+    if two_factor.accept_totp(credential, code, now):
+        return False
+    if two_factor.accept_recovery_code(db, user_id, code):
+        return True
+    raise InvalidCodeError
+
+
 def address_of(db: Session, user_id: uuid.UUID) -> str | None:
     return db.scalar(select(User.email).where(User.id == user_id))
 
@@ -584,14 +604,22 @@ def reset_password(db: Session, raw_token: str, new_password: str) -> uuid.UUID:
     return user_id
 
 
+@dataclass(frozen=True)
+class ChangedPassword:
+    raw_token: str
+    email: str
+    used_recovery_code: bool
+
+
 def change_password(
     db: Session,
     current: UserSession,
     *,
     current_password: str,
     new_password: str,
-) -> str:
-    """Returns the session's new token; other sessions and pending reset links end."""
+    code: str | None = None,
+) -> ChangedPassword:
+    """Gives the session a new token; other sessions and pending reset links end."""
     user = account_of(current)
     verified_hash = _check_current_password(user, current_password)
     # Hashed before locking, so the lock isn't held for as long as hashing takes.
@@ -601,6 +629,7 @@ def change_password(
     _lock_account_if_unchanged(db, user, verified_hash)
 
     now = _now()
+    used_recovery_code = _second_factor(db, user.id, code, now)
     user.password_hash = new_hash
     raw_token = generate_token()
     current.token_hash = hash_token(raw_token)
@@ -620,17 +649,22 @@ def change_password(
     )
     # Won with the old password.
     two_factor.remove_challenges(db, user.id)
+    email = user.email
     db.commit()
-    return raw_token
+    return ChangedPassword(raw_token, email, used_recovery_code)
 
 
-def delete_account(db: Session, current: UserSession, *, password: str) -> None:
+def delete_account(
+    db: Session, current: UserSession, *, password: str, code: str | None = None
+) -> None:
     """At once and for good; the row is locked exclusively until the commit."""
     user = account_of(current)
     verified_hash = _check_current_password(user, password)
     _lock_account_if_unchanged(db, user, verified_hash, exclusive=True)
+    now = _now()
+    _second_factor(db, user.id, code, now)
     email = user.email
-    pictures = erasure.erase_account(db, user.id, _now())
+    pictures = erasure.erase_account(db, user.id, now)
     email_caps.forget_address(db, email)
     db.commit()
     # Now that no row names them.
@@ -678,6 +712,14 @@ def confirm_password(db: Session, current: UserSession, *, password: str) -> Use
     user = account_of(current)
     verified_hash = _check_current_password(user, password)
     return _lock_account_if_unchanged(db, user, verified_hash)
+
+
+def confirm_password_and_code(
+    db: Session, current: UserSession, *, password: str, code: str | None
+) -> tuple[User, bool]:
+    """As ``confirm_password``, plus a code if it's on; True if a recovery code was spent."""
+    account = confirm_password(db, current, password=password)
+    return account, _second_factor(db, account.id, code, _now())
 
 
 def _check_current_password(user: User, password: str) -> str:

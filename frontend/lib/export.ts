@@ -4,6 +4,8 @@ import { ApiError, apiDownload } from "./api";
 
 export type ExportRequest = {
   password: string;
+  /** Only with two-factor login on. */
+  code?: string;
 };
 
 export type AccountExportFile = {
@@ -25,10 +27,11 @@ async function isZip(blob: Blob): Promise<boolean> {
 /** Can be "rate_limited" as well as "bad_request" for a wrong password. */
 export async function downloadAccountExport(
   password: string,
+  code?: string,
 ): Promise<AccountExportFile> {
   const { blob, filename } = await apiDownload("/users/me/export", {
     method: "POST",
-    body: { password } satisfies ExportRequest,
+    body: { password, ...(code === undefined ? {} : { code }) } satisfies ExportRequest,
   });
 
   if (!(await isZip(blob))) {
