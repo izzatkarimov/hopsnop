@@ -9,7 +9,9 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "api:types": "openapi-typescript ../backend/openapi.json -o lib/api-schema.d.ts"
+    "api:types": "openapi-typescript ../backend/openapi.json -o lib/api-schema.d.ts",
+    "e2e": "NEXT_PUBLIC_API_URL=http://localhost:8100 next build && playwright test; status=$?; echo 'Note: .next/ is now built for the e2e API (localhost:8100); run npm run build before npm start against the usual API.'; exit $status",
+    "e2e:run": "playwright test"
   },
   "dependencies": {
     "next": "16.4.5",
@@ -18,6 +20,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",

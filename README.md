@@ -72,6 +72,10 @@ npm test
 npm run build
 ```
 
+The browser end-to-end tests, against the real API and a throwaway database,
+are in [frontend/README.md, End-to-end tests](frontend/README.md#end-to-end-tests):
+`npm run e2e` from `frontend/`.
+
 The dependency audit, which CI also runs once a week, checks what production
 installs against known advisories: `npm audit --omit=dev` for the frontend, and
 pip-audit for the backend's `requirements.txt`, run as described in

@@ -45,6 +45,7 @@ is off (`NEXT_TELEMETRY_DISABLED`).
 | `lib/` | API calls and their types, validation, formatting, security headers |
 | `proxy.ts` | Gives every page its Content-Security-Policy |
 | `test/` | The test harness: a fetch mock, fixtures and render helpers |
+| `e2e/`, `playwright.config.ts` | The browser end-to-end tests against the real API, see [End-to-end tests](#end-to-end-tests) |
 
 Every page is rendered on the server for the request it answers and then
 runs in the browser. All data is fetched from the browser, straight from the
@@ -389,13 +390,69 @@ Vitest with React Testing Library in jsdom. The tests never reach a backend:
 a request without one fails the test. They show that each component behaves
 correctly for every answer the API can give, including errors, rate limits
 and repeated clicks. They do not show that the frontend and the API work
-together; that is for end-to-end tests against a running backend.
+together; the [end-to-end tests](#end-to-end-tests) do.
 
 Fill a field with `fill()` from `test/user.ts`, which pastes the text in one
 input event. `user.type` re-renders the form once per character, and that made
 the form tests slow enough to pass Vitest's 5-second limit on a busy machine.
 Type only where the keystrokes are what is tested, such as the code input or a
 character counter.
+
+## End-to-end tests
+
+```bash
+npm run e2e        # builds .next/ for the suite's API, then runs it
+npm run e2e:run    # runs it again on that build
+```
+
+Playwright drives the production build in Chromium against the real API and a
+real PostgreSQL database: a smoke suite of the main flows, not every edge case.
+It needs Docker's PostgreSQL running (`backend/`, `docker compose up -d`), the
+backend's virtual environment, and once `npx playwright install chromium`.
+
+| Spec | Covers |
+| --- | --- |
+| `account.spec.ts` | Register through the form, verify by the emailed link, log in, log out |
+| `posts.spec.ts` | Post, delete a post, and from a second account like, repost and reply; follow, and the post in Following |
+| `profile-stories.spec.ts` | Name and bio, an avatar upload, a story a follower opens and its author sees as seen |
+| `two-factor.spec.ts` | Turn it on with a TOTP worked out from the setup key; log in with a code and with a recovery code; export (a ZIP), change the password and delete the account, each with a code |
+| `browser-security.spec.ts` | A nonce CSP that every script follows and no page breaks; injected markup with an inline handler blocked; the session cookie `HttpOnly` and absent from `document.cookie` |
+
+**What it starts** (`e2e/support/stack.ts`), and removes when it ends:
+
+- a database named `hopsnop_e2e_<random>`, made and migrated for the run and
+  dropped after it. Only names of that form are ever made or dropped, so
+  `hopsnop` and `hopsnop_test` can't be; one left by an interrupted run is
+  dropped at the next start, and named in the output;
+- the API on `localhost:8100`, in an empty temporary folder with only the
+  variables it is given: `ENVIRONMENT=development` and the database, and no
+  `RESEND_API_KEY`. No `.env` is in reach, so it never reads `backend/.env`,
+  and no email is sent: the development sender writes each link to the API's
+  log, which is where a test reads its verification link. The log is copied to
+  `test-results/api.log`;
+- the pages with `next start` on `localhost:3100`. Neither port is the usual
+  one, so a dev server can keep running.
+
+Every request comes from 127.0.0.1, so the two per-address limits a run would
+reach, registrations and link redemptions, are raised for that API only
+(`REGISTRATIONS_PER_IP`, `TOKEN_REDEMPTIONS_PER_IP`). Every other limit is as
+in production.
+
+**`npm run e2e` replaces `.next/`** with a build whose pages talk to
+`localhost:8100`, as `NEXT_PUBLIC_API_URL` is built in. It says so when it
+ends: run `npm run build` again before `npm start` against the usual API.
+`npm run e2e:run` refuses to start on a build made for another API.
+
+Each test makes its own accounts, with names no other test uses, so the tests
+run in parallel. A failure keeps its trace and screenshot in `test-results/`,
+and the report is in `playwright-report/` (`npx playwright show-report`); there
+is no video and no retry, so a flaky test shows. CI runs it as its own job, and
+keeps the report for a week when it fails.
+
+`E2E_DATABASE_ADMIN_URL` (default
+`postgresql://hopsnop:hopsnop@localhost:5433/postgres`) and `E2E_PYTHON`
+(default `../backend/.venv/bin/python`) point it at another server or
+interpreter.
 
 ## Dependency audit
 
