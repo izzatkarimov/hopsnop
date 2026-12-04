@@ -61,6 +61,40 @@ def test_the_backup_period_and_schedule_are_the_scripts() -> None:
     assert FACTS["deployment"]["backup_daily"] is True
 
 
+def test_the_offsite_copy_goes_by_the_backups_period_and_rule() -> None:
+    backup = (DEPLOY / "backup.sh").read_text()
+    offsite = (DEPLOY / "offsite.sh").read_text()
+    same = [
+        f"keep_days=${{BACKUP_KEEP_DAYS:-{FACTS['deployment']['backup_keep_days']}}}",
+        "last_expired=$(utc $((now - (keep_days - 1) * 86400)) %F)",
+        "utc() { date -u -r",
+    ]
+
+    for line in same:
+        assert line in backup
+        assert line in offsite
+    assert "restic prune --max-unused 0" in offsite
+    # --keep-within counts from the newest snapshot, not from now.
+    assert "--keep-" not in offsite
+    assert offsite.index("restic forget") < offsite.index("restic prune") < offsite.index("restic backup")
+    assert not re.search(r"^#?\s*BACKUP_KEEP_DAYS=", (DEPLOY / "offsite.env.example").read_text(), re.MULTILINE)
+
+
+def test_the_offsite_copy_runs_daily_after_the_backup() -> None:
+    backup, offsite = timer_schedule("hopsnop-backup"), timer_schedule("hopsnop-offsite")
+
+    assert re.fullmatch(r"\*-\*-\* \d\d:\d\d:\d\d UTC", offsite)
+    assert offsite > backup
+    assert FACTS["deployment"]["offsite_daily"] is True
+
+
+def test_offsite_copies_is_the_flag_the_notice_switches_on() -> None:
+    notice = (REPOSITORY / "frontend/content/privacy/notice.ts").read_text()
+
+    assert isinstance(FACTS["deployment"]["offsite_copies"], bool)
+    assert notice.count("d.offsite_copies") == 2
+
+
 def test_the_log_rotation_is_the_composes() -> None:
     compose = (DEPLOY / "compose.yml").read_text()
 
@@ -75,6 +109,8 @@ def test_every_fact_is_checked_here() -> None:
         "purge_every_hour",
         "backup_keep_days",
         "backup_daily",
+        "offsite_copies",
+        "offsite_daily",
         "log_file_megabytes",
         "log_files_kept",
     }

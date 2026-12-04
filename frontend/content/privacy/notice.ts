@@ -21,6 +21,7 @@ const { settings: s, code: c, deployment: d } = facts;
 const CONTACT = { placeholder: "CONTACT EMAIL" };
 const HOSTING = { placeholder: "HOSTING PROVIDER" };
 const RESEND_TERMS = { placeholder: "RESEND TRANSFER TERMS" };
+const OFFSITE = { placeholder: "OFF-SITE STORAGE PROVIDER" };
 
 const p = (...text: Inline[]): Block => ({ kind: "paragraph", text });
 const list = (...items: (Inline | Inline[])[]): Block => ({
@@ -33,6 +34,14 @@ function count(n: number, unit: string): string {
 }
 
 export const BACKUP_SENTENCE = `Backups are deleted before they are ${d.backup_keep_days} days old, provided one runs every day.`;
+
+// offsite_copies goes true at launch, once the off-site copy runs (deploy/README.md, Off-site copy).
+const OFFSITE_RECIPIENTS: Inline[][] = d.offsite_copies
+  ? [[OFFSITE, ", which stores an encrypted copy of the backups, in the EU. It doesn't have the key, so it can't read them."]]
+  : [];
+const OFFSITE_SENTENCE: Inline[] = d.offsite_copies
+  ? ["An encrypted copy of each backup is also kept with ", OFFSITE, " in the EU, and deleted in the same way."]
+  : ["There are no copies of the backups anywhere else."];
 
 export const SECTIONS: Section[] = [
   {
@@ -133,6 +142,7 @@ export const SECTIONS: Section[] = [
           RESEND_TERMS,
         ],
         [HOSTING, ", which runs the server Hopsnop is on, in the EU. The database, the photos and the backups are on that server."],
+        ...OFFSITE_RECIPIENTS,
       ),
       p("Nobody else. Hopsnop doesn't sell or share personal data, and other users see only what this notice says is public."),
     ],
@@ -192,7 +202,8 @@ export const SECTIONS: Section[] = [
         "The clean-up runs every hour, so “deleted after” means within the hour after that time.",
       ),
       p(
-        `${BACKUP_SENTENCE} A backup of the database and the photos is taken every night and before each update of the service. Anything deleted, a deleted account included, stays in the backups until they are deleted. There are no copies of the backups anywhere else.`,
+        `${BACKUP_SENTENCE} A backup of the database and the photos is taken every night and before each update of the service. Anything deleted, a deleted account included, stays in the backups until they are deleted. `,
+        ...OFFSITE_SENTENCE,
       ),
     ],
   },

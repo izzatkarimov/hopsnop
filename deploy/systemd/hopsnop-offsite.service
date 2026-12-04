@@ -1,0 +1,15 @@
+[Unit]
+Description=Hopsnop encrypted off-site copy of the backups (deploy/README.md, Off-site copy)
+Wants=network-online.target
+After=network-online.target
+OnFailure=hopsnop-alert@%n.service
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/srv/hopsnop/deploy
+# Root-only, read by systemd. Without it the script does nothing and succeeds.
+EnvironmentFile=-/etc/hopsnop/offsite.env
+# An SFTP key in /etc/credstore, if any: ~deploy/.ssh/config finds it in $CREDENTIALS_DIRECTORY.
+ImportCredential=hopsnop-offsite-*
+ExecStart=/usr/bin/flock /run/lock/hopsnop.lock /srv/hopsnop/deploy/offsite.sh

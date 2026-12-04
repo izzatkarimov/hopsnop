@@ -250,6 +250,11 @@ account is a contract (Art. 6(1)(b) GDPR), and the notice says so.
   reads the file.
 - `[CONTACT EMAIL]`, `[HOSTING PROVIDER]` and `[RESEND TRANSFER TERMS]` are
   placeholders, shown marked on the page until they are filled in.
+- `deployment.offsite_copies` in `facts.json` is `false`: the notice says there
+  are no copies of the backups anywhere else. Set it `true` once the off-site
+  copy runs ([deploy/README.md](../deploy/README.md#off-site-copy), Going live),
+  and the notice names `[OFF-SITE STORAGE PROVIDER]` as a recipient and says the
+  copies are deleted the same way. Both texts are tested.
 - Changing what Hopsnop does with data means changing the notice, and
   `LAST_UPDATED` in `notice.ts`.
 

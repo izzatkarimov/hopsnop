@@ -1,0 +1,13 @@
+[Unit]
+Description=Hopsnop alert that %i failed (deploy/README.md, Failure alerts)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# A throwaway user: no backups, no .env, no Docker.
+DynamicUser=yes
+ProtectHome=yes
+PrivateDevices=yes
+EnvironmentFile=-/etc/hopsnop/alert.env
+ExecStart=/srv/hopsnop/deploy/alert.sh %i
