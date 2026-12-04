@@ -23,6 +23,8 @@
     "purge_every_hour": true,
     "backup_keep_days": 7,
     "backup_daily": true,
+    "offsite_copies": false,
+    "offsite_daily": true,
     "log_file_megabytes": 10,
     "log_files_kept": 3
   }

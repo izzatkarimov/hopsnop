@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The local proof of deploy/ (deploy/test/README.md): the production stack under
 # test names, deployed with deploy.sh, checked end to end; then the purge,
-# a failing deploy, a backup and a restore into a new stack. Everything it
-# creates, secrets included, is removed at the end.
+# a failing deploy, a backup, its off-site copy, failure alerts, and a restore
+# from the off-site copy into a new stack. Everything it creates, secrets
+# included, is removed at the end.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -10,6 +11,12 @@ deploy=$(dirname "$here")
 project=hopsnop-localtest
 restored=hopsnop-restoretest
 canary=caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# The release binaries, as on the server (deploy/README.md, Off-site copy); from SHA256SUMS, signature checked.
+restic_version=0.20.0
+restic_sums="21f0070ef2bc6f3da2e33c070628e3e026e5237ba5fcddb1f9e0e8cabdd809d5  restic_0.20.0_darwin_amd64.bz2
+0962c515acd9fb6937a658e9d8505200f72a6a0c6a2d334c0290b8002377dfb7  restic_0.20.0_darwin_arm64.bz2
+0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7  restic_0.20.0_linux_amd64.bz2
+1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef  restic_0.20.0_linux_arm64.bz2"
 work=$(mktemp -d)
 failures=0
 
@@ -30,6 +37,7 @@ cleanup() {
     COMPOSE_PROJECT_NAME=$p docker compose --profile tools down --volumes --remove-orphans > /dev/null 2>&1
   done
   docker image rm "$canary" > /dev/null 2>&1
+  [ -n "${listener:-}" ] && kill "$listener" 2> /dev/null
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -58,7 +66,7 @@ export_root_ca() {
 
 echo "Settings: generated for this run, in $work (mode 600), never printed"
 umask 022
-mkdir -p "$work/public/fake-resend" "$work/bin"
+mkdir -p "$work/public/fake-resend" "$work/bin" "$work/restic-bin"
 (
   umask 077
   cat > "$work/test.env" << EOF
@@ -76,8 +84,23 @@ EOF
 if ! command -v flock > /dev/null; then
   printf '#!/bin/sh\nexit 0\n' > "$work/bin/flock"
   chmod +x "$work/bin/flock"
-  export PATH="$work/bin:$PATH"
 fi
+export PATH="$work/bin:$PATH"
+
+echo "restic $restic_version, the release binary for this machine"
+restic_os=$(uname -s | tr '[:upper:]' '[:lower:]')
+case $(uname -m) in x86_64 | amd64) restic_arch=amd64 ;; *) restic_arch=arm64 ;; esac
+restic_asset=restic_${restic_version}_${restic_os}_${restic_arch}.bz2
+printf '%s\n' "$restic_sums" | grep "  $restic_asset\$" > "$work/restic-bin/SHA256SUMS"
+curl -fsSL -o "$work/restic-bin/$restic_asset" "https://github.com/restic/restic/releases/download/v$restic_version/$restic_asset" &&
+  (cd "$work/restic-bin" && sha256sum --check --quiet SHA256SUMS) &&
+  bunzip2 -c "$work/restic-bin/$restic_asset" > "$work/restic-bin/restic" &&
+  chmod 755 "$work/restic-bin/restic" || { echo "no restic: download or checksum failed"; exit 1; }
+# Notes every call, so that "not configured" can show restic never ran.
+printf '#!/bin/sh\ntouch "%s"\nexec "%s" "$@"\n' "$work/restic-calls" "$work/restic-bin/restic" > "$work/bin/restic"
+chmod +x "$work/bin/restic"
+check "restic $restic_version, checksum matched" contains "$(restic version)" "restic $restic_version"
+rm -f "$work/restic-calls"
 
 echo "Images"
 docker compose build --quiet || { echo "build failed"; exit 1; }
@@ -234,17 +257,122 @@ rows > "$work/rows-before"
 pictures > "$work/pictures-before"
 check "  the stack had pictures to back up" test -s "$work/pictures-before"
 
-echo "Restore into a new stack ($restored)"
+echo "Off-site copy, not configured"
+local_backups() { (cd "$BACKUP_ROOT" && find . -exec ls -ld {} + | LC_ALL=C sort && find . -type f -exec sha256sum {} + | LC_ALL=C sort); }
+local_backups > "$work/local-before"
+check "offsite.sh without RESTIC_REPOSITORY: exit 0" quiet "$work/offsite0.log" env -u RESTIC_REPOSITORY "$deploy/offsite.sh"
+check "  says so" grep -q "not configured" "$work/offsite0.log"
+check "  restic never ran" test ! -e "$work/restic-calls"
+check "  the backups untouched" diff "$work/local-before" <(local_backups)
+
+echo "Off-site copy into a local restic repository"
+export RESTIC_REPOSITORY="$work/offsite-repo" RESTIC_PASSWORD_FILE="$work/restic-password" RESTIC_CACHE_DIR="$work/restic-cache"
+(umask 077 && secret 32 > "$RESTIC_PASSWORD_FILE" && secret 32 > "$work/wrong-password")
+check "restic init" quiet "$work/restic-init.log" restic init
+blobs() { restic list blobs | LC_ALL=C sort; }
+seed() {
+  mkdir -p "$work/seed/$1" && head -c 300000 /dev/urandom > "$work/seed/$1/data" &&
+    TZ=UTC restic backup --quiet --host hopsnop --tag "seed-$1" --time "$2" "$work/seed/$1"
+}
+seed kept "$(days_ago 5) 00:00:00"
+blobs > "$work/blobs-kept"
+seed expired "$(days_ago 6) 23:59:59"
+blobs | LC_ALL=C comm -13 "$work/blobs-kept" - > "$work/blobs-expired"
+check "seeded: a snapshot dated 6 days ago, one dated 5 days ago" test -s "$work/blobs-expired"
+snapshots() {
+  restic snapshots --json | python3 -c 'import json, sys
+for s in json.load(sys.stdin): print(s["time"][:19], *(s.get("tags") or []))' | LC_ALL=C sort
+}
+today=$(date -u +%u)
+check "offsite.sh: exit 0" quiet "$work/offsite1.log" env OFFSITE_READ_DATA_WEEKDAY="$today" "$deploy/offsite.sh"
+snapshots > "$work/snapshots1"
+check "  forgot the snapshot dated 6 days ago" test -z "$(grep seed-expired "$work/snapshots1")"
+check "  and pruned it: none of its $(wc -l < "$work/blobs-expired" | tr -d ' ') blobs left" \
+  test -z "$(blobs | LC_ALL=C comm -12 "$work/blobs-expired" -)"
+check "  no unused data left in any pack" equals "$(restic prune --dry-run --max-unused 0 --json | python3 -c 'import json, sys
+s = [m for m in map(json.loads, sys.stdin) if m.get("message_type") == "summary"][0]
+print(s["bytes"]["unused"], s["bytes"]["unreferenced"], s["packfiles"]["partly_used"])')" "0 0 0"
+check "  kept the one dated 5 days ago" grep -q seed-kept "$work/snapshots1"
+name=${latest##*/}
+check "  uploaded the latest backup, dated by its name" grep -qx "${name:0:13}:${name:13:2}:${name:15:2} $name" "$work/snapshots1"
+finished=$(cd "$BACKUP_ROOT" && for d in 20*/SHA256SUMS; do printf '%s ' "${d%/*}"; done)
+check "  every finished backup, and nothing else" equals "$(awk '$2 !~ /^seed-/ { printf "%s ", $2 }' "$work/snapshots1")" "$finished"
+check "  skipped the unfinished one dated 5 days ago" grep -q "Skipping ${recent##*/}: not a finished backup" "$work/offsite1.log"
+check "  read and verified every pack" grep -q "read all data" "$work/offsite1.log"
+check "  no errors found" grep -q "no errors were found" "$work/offsite1.log"
+check "a second run: exit 0" quiet "$work/offsite2.log" env OFFSITE_READ_DATA_WEEKDAY=$((today % 7 + 1)) "$deploy/offsite.sh"
+check "  uploaded nothing again" diff "$work/snapshots1" <(snapshots)
+check "  checked the structure only, on another weekday" test -z "$(grep "read all data" "$work/offsite2.log")"
+RESTIC_PASSWORD_FILE="$work/wrong-password" "$deploy/offsite.sh" > "$work/offsite3.log" 2>&1
+status=$?
+check "a wrong password: fails" test "$status" -ne 0
+check "  saying so" grep -q "wrong password" "$work/offsite3.log"
+check "  nothing changed off-site" diff "$work/snapshots1" <(snapshots)
+RESTIC_REPOSITORY="$work/no-repository" "$deploy/offsite.sh" > "$work/offsite4.log" 2>&1
+status=$?
+check "a repository that isn't there: fails" test "$status" -ne 0
+check "  every local backup still there, untouched" diff "$work/local-before" <(local_backups)
+check "fetch latest: exit 0" quiet "$work/fetch.log" "$deploy/offsite.sh" fetch latest "$work/fetched"
+fetched="$work/fetched/$name"
+check "  the latest backup, byte for byte" diff -r "$latest" "$fetched"
+
+echo "Failure alerts (alert.sh, a local listener)"
+mkdir "$work/alerts"
+python3 -I - "$work/alerts" << 'LISTENER' &
+import http.server, json, pathlib, sys
+out = pathlib.Path(sys.argv[1])
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        with open(out / "requests", "a") as f:
+            f.write(json.dumps({"path": self.path, "headers": dict(self.headers), "body": body.decode("latin-1")}) + "\n")
+        self.send_response(404 if self.path == "/broken" else 200)
+        self.end_headers()
+    def log_message(self, *args):
+        pass
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+(out / "port").write_text(str(server.server_port))
+server.serve_forever()
+LISTENER
+listener=$!
+disown "$listener"
+for _ in $(seq 1 50); do [ -s "$work/alerts/port" ] && break; sleep 0.1; done
+alert_url="http://127.0.0.1:$(cat "$work/alerts/port")"
+check "alert.sh without HOPSNOP_ALERT_URL: exit 0" quiet "$work/alert0.log" env -u HOPSNOP_ALERT_URL "$deploy/alert.sh" hopsnop-offsite.service
+check "  sent nothing" test ! -e "$work/alerts/requests"
+check "alert.sh with it: exit 0" quiet "$work/alert1.log" env HOPSNOP_ALERT_URL="$alert_url/ping/fail" "$deploy/alert.sh" hopsnop-offsite.service
+check "  one POST, to that URL" equals "$(python3 -c 'import json, sys
+print(*[r["path"] for r in map(json.loads, open(sys.argv[1]))])' "$work/alerts/requests")" "/ping/fail"
+check "  saying which unit failed on which host, and nothing else" equals "$(python3 -c 'import json, sys
+print(json.loads(open(sys.argv[1]).readline())["body"])' "$work/alerts/requests")" "hopsnop-offsite.service failed on host $(uname -n)"
+check "  no secret in it" python3 - "$work/alerts/requests" "$work/test.env" "$RESTIC_PASSWORD_FILE" << 'SCAN'
+import sys
+sent = open(sys.argv[1]).read()
+values = [line.split("=", 1)[1].strip() for line in open(sys.argv[2]) if "=" in line]
+values.append(open(sys.argv[3]).read().strip())
+sys.exit(1 if any(v and v in sent for v in values) else 0)
+SCAN
+check "  the URL not printed" test -z "$(grep -F "ping/fail" "$work/alert1.log")"
+HOPSNOP_ALERT_URL="$alert_url/ping/fail" "$deploy/alert.sh" 'hopsnop backup; and more' > "$work/alert2.log" 2>&1
+status=$?
+check "anything but a unit name: refused (exit 2)" equals "$status" 2
+HOPSNOP_ALERT_URL="$alert_url/broken" "$deploy/alert.sh" hopsnop-backup.service > "$work/alert3.log" 2>&1
+status=$?
+check "an endpoint that answers an error: fails" test "$status" -ne 0
+check "  without printing the URL" test -z "$(grep -F broken "$work/alert3.log")"
+check "  two requests in all" equals "$(wc -l < "$work/alerts/requests" | tr -d ' ')" 2
+
+echo "Restore from the off-site copy into a new stack ($restored)"
 docker compose down > /dev/null 2>&1
 export COMPOSE_PROJECT_NAME=$restored
-check "restore.sh: exit 0" quiet "$work/restore.log" "$deploy/restore.sh" "$latest"
+check "restore.sh: exit 0" quiet "$work/restore.log" "$deploy/restore.sh" "$fetched"
 export_root_ca
 rows > "$work/rows-after"
 pictures > "$work/pictures-after"
 check "every table has the same number of rows" diff "$work/rows-before" "$work/rows-after"
 check "every picture is back, byte for byte" diff "$work/pictures-before" "$work/pictures-after"
 "$here/e2e.sh" "$work" restored || failures=$((failures + 1))
-"$deploy/restore.sh" "$latest" > "$work/restore2.log" 2>&1
+"$deploy/restore.sh" "$fetched" > "$work/restore2.log" 2>&1
 status=$?
 check "a second restore over it is refused (exit 2)" equals "$status" 2
 check "  saying why" grep -q "Refused: the database already has" "$work/restore2.log"

@@ -2,6 +2,7 @@
 Description=Hopsnop backup of the database and the pictures (deploy/README.md, Backups)
 Requires=docker.service
 After=docker.service
+OnFailure=hopsnop-alert@%n.service
 
 [Service]
 Type=oneshot

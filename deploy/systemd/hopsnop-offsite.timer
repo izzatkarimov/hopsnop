@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly Hopsnop off-site copy, after the backup
+
+[Timer]
+OnCalendar=*-*-* 03:45:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
