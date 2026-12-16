@@ -20,7 +20,6 @@ from app.schemas.story import (
 )
 from app.services import stories as stories_service
 
-# Answers depend on the caller and can change at any moment; nothing may keep them.
 router = APIRouter(
     prefix="/stories", tags=["stories"], dependencies=[Depends(no_store)]
 )
@@ -44,7 +43,7 @@ def create_story(
         ),
     ] = None,
 ) -> StoryResponse:
-    """Multipart form; redrawn at most 1440 px, no metadata kept; shown for 24 hours."""
+    """Multipart form, redrawn at most 1440 px without metadata, shown for 24 hours."""
     upload = read_picture_upload(db, user, image)
     story = stories_service.create_story(db, user, upload=upload, caption=caption)
     return StoryResponse.model_validate(story)
@@ -56,7 +55,6 @@ def list_stories(
     page: Pagination,
     db: DbSession,
 ) -> StoryPageResponse:
-    """Caller's and followed users' active stories, newest first; records no views."""
     stories = stories_service.list_stories(
         db,
         viewer,
@@ -71,7 +69,6 @@ def list_stories(
 
 @router.get("/{story_id}", response_model=StoryResponse)
 def get_story(story_id: uuid.UUID, viewer: VerifiedUser, db: DbSession) -> StoryResponse:
-    """The caller's own or a followed user's, else not found; records no view."""
     return StoryResponse.model_validate(
         stories_service.get_story(db, story_id, viewer)
     )
@@ -85,7 +82,6 @@ def get_story(story_id: uuid.UUID, viewer: VerifiedUser, db: DbSession) -> Story
 def get_story_media(
     story_id: uuid.UUID, viewer: VerifiedUser, request: Request, db: DbSession
 ) -> Response:
-    """Always a server-made WebP; who may see it is checked per request (`no-cache`)."""
     media_id, data = stories_service.read_media(db, story_id, viewer)
     return picture_response(
         request, data, etag_of=media_id, cache_control="private, no-cache"
@@ -94,7 +90,6 @@ def get_story_media(
 
 @router.delete("/{story_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_story(story_id: uuid.UUID, user: VerifiedUser, db: DbSession) -> None:
-    """Only the caller's own; its views and picture go with it."""
     stories_service.delete_story(db, user, story_id)
 
 
@@ -102,6 +97,6 @@ def delete_story(story_id: uuid.UUID, user: VerifiedUser, db: DbSession) -> None
 def view_story(
     story_id: uuid.UUID, viewer: VerifiedUser, db: DbSession
 ) -> StoryViewResponse:
-    """Repeatable, counted once per user; an author's look at their own isn't a view."""
+    """Repeatable, and counted once per user but never for the author."""
     viewed = stories_service.record_view(db, viewer, story_id)
     return StoryViewResponse(viewed=viewed)

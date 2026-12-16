@@ -135,7 +135,6 @@ class Library:
     expected: dict
     tombstone_of_alice: Post
     tombstone_of_bob: Post
-    # Alice has two-factor login on: each export takes a code.
     code: Callable[[], str]
 
 
@@ -172,7 +171,6 @@ def library(
     alice.display_name = "Alice Liddell"
     alice.bio = "Curiouser and curiouser."
     alice.avatar_id = store_picture()
-    # A hash nobody else has, so it can be looked for.
     alice.password_hash = hash_password(PASSWORD)
     carol = add_user(session, "carol")
     dave = add_user(session, "deactivated_dave", active=False)
@@ -195,7 +193,6 @@ def library(
             last_used_step=two_factor_codes.step_at(NOW),
             created_at=NOW - 2 * HOUR,
         ),
-        # What another account has set up, half way.
         TwoFactorCredential(
             user_id=bob.id,
             secret_ciphertext=two_factor_codes.encrypt_secret(b"b" * 20, bob.id),
@@ -389,7 +386,6 @@ def library(
     monkeypatch.setattr(auth_service, "_now", clock)
 
     def code() -> str:
-        # A step on, as a person would wait for the next code.
         clock.advance(seconds=two_factor_codes.STEP_SECONDS)
         return two_factor_codes.hotp(ALICE_SECRET, two_factor_codes.step_at(clock.now))
 
@@ -786,7 +782,6 @@ def test_entries_of_the_same_moment_are_ordered_by_their_keys(
 def test_each_part_is_ordered_by_when_its_entries_came_about(
     alice_client: TestClient, session: Session, alice_account: User, bob_account: User
 ) -> None:
-    # Written newest first, so the order of writing isn't what's read back.
     for number in reversed(range(8)):
         post = add_post(session, bob_account, f"Bob {number}", created_at=at(number))
         add_post(session, alice_account, f"Alice {number}", created_at=at(number))
@@ -1123,7 +1118,6 @@ def test_every_table_that_holds_something_of_an_account_has_a_part_in_the_export
         for column in table.columns
         if any(key.column.table.name == "users" for key in column.foreign_keys)
     }
-    # Secrets and logins under way: the export says only whether it's on and since when.
     only_credentials = {"recovery_codes", "login_challenges"}
     assert exported == (referring - only_credentials) | {"users"}
     assert set(Base.metadata.tables) - exported == {
@@ -1224,7 +1218,6 @@ def test_schemas_of_the_document_take_nothing_over_from_a_row_as_a_whole() -> No
 
 
 def test_documented_schema_is_exactly_this() -> None:
-    # The document is a file in the archive, so its schema is outside the API's.
     document = AccountExport.model_json_schema(mode="serialization")
     schemas = {**document.pop("$defs"), "AccountExport": document}
 
@@ -1553,7 +1546,6 @@ def test_export_changes_nothing_in_the_database_but_the_step_of_its_code(
     assert {k: v for k, v in after.items() if k != credentials} == {
         k: v for k, v in before.items() if k != credentials
     }
-    # The one write: the code can't be used again.
     used_step = session.scalar(
         select(TwoFactorCredential.last_used_step).where(
             TwoFactorCredential.user_id == library.alice.id
@@ -1822,14 +1814,12 @@ def test_each_part_is_read_by_one_statement_with_the_account_held_still(
     assert export(alice_client, code=library.code()).status_code == 200
 
     [lock] = statements.where("FROM users", "FOR NO KEY UPDATE")
-    # The code is checked first, under the same lock.
     code_check, *reading = statements[lock + 1 :]
     assert code_check.startswith("SELECT") and "FROM two_factor_credentials" in code_check
     selects = [s for s in reading if s.startswith("SELECT")]
     assert len(selects) == len(PARTS)
     for statement, source in zip(selects, PARTS):
         assert source in statement, statement
-        # One row per account.
         assert "ORDER BY" in statement or source == "FROM two_factor_credentials"
         if source == "FROM stories":
             assert statement.endswith("FOR KEY SHARE OF stories"), statement
@@ -1952,7 +1942,6 @@ def test_account_that_was_removed_under_the_request_gets_no_data(
     def authenticate_then_remove(db: Session, raw_token: str) -> UserSession | None:
         found = authenticate(db, raw_token)
         if found is not None:
-            # As by another request, after this one was let in; what it read stays.
             erasure.erase_account(db, found.user_id, datetime.now(timezone.utc))
             expire, db.expire_on_commit = db.expire_on_commit, False
             db.commit()

@@ -1,5 +1,3 @@
-"""Retention purge command: a dry run unless given --execute and a matching target."""
-
 import argparse
 import sys
 from datetime import datetime, timezone
@@ -16,7 +14,6 @@ _DEFAULT_PORT = 5432
 
 
 def _server() -> str:
-    """``host:port`` from the engine URL; nothing else of it is used."""
     url = engine.url
     return f"{(url.host or 'local').lower()}:{url.port or _DEFAULT_PORT}"
 
@@ -30,7 +27,7 @@ def _line(name: str, value: object) -> None:
 
 
 def _print_settings(database: str) -> None:
-    """No secret and no password is among it."""
+    """Prints no secret and no password."""
     _line("database", f"{database} on {_server()}")
     _line("pictures", _images())
     _line("environment", settings.environment)
@@ -63,8 +60,8 @@ def _print_counts(report: retention.Report, heading: str) -> None:
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m app.purge",
-        description="Remove rows that are of no use any more (see README, "
-        "Retention). Without --execute nothing is removed.",
+        description="Remove rows that are of no use any more. "
+        "Without --execute nothing is removed.",
     )
     parser.add_argument(
         "--execute",
@@ -110,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Retention purge at {now.isoformat(timespec='seconds')}{mode}")
     try:
         with SessionLocal() as db:
-            # Asked of the server: where the connection arrived is what matters.
+            # Asked of the server, since where the connection arrived is what matters.
             database = db.scalar(select(func.current_database()))
             db.commit()
             _print_settings(database)
@@ -144,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
             report = retention.purge(db, now)
     except retention.PurgeError as error:
         _print_counts(error.report, "Removed:")
-        # Error kind only, here and below: its text can hold the connection password.
+        # Only the error kind, here and below, as its text can hold the password.
         print(
             f"Failed while removing {error.category.replace('_', ' ')} "
             f"({type(error.__cause__).__name__}). What is listed above "

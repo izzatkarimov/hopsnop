@@ -1,5 +1,3 @@
-"""Importing this package registers every model on ``Base.metadata``."""
-
 from app.models.email_verification_token import EmailVerificationToken
 from app.models.follow import Follow
 from app.models.like import Like

@@ -1,5 +1,3 @@
-"""The rows of two-factor login; callers hold the account's row and do the commit."""
-
 import uuid
 from datetime import datetime, timedelta
 
@@ -11,12 +9,10 @@ from app.core.config import settings
 from app.core.security import generate_token, hash_token
 from app.models import LoginChallenge, RecoveryCode, TwoFactorCredential
 
-# Long enough to scan a code and type it; the purge removes what's left behind.
 PENDING_LIFETIME = timedelta(hours=1)
 
 
 def status(db: Session, user_id: uuid.UUID) -> tuple[bool, int]:
-    """Whether it's on, and how many recovery codes are left."""
     return db.execute(
         select(
             exists().where(
@@ -59,7 +55,6 @@ def set_pending(
     secret: bytes,
     now: datetime,
 ) -> None:
-    """Replaces a pending secret, which stops working from here."""
     if credential is None:
         credential = TwoFactorCredential(user_id=user_id)
         db.add(credential)
@@ -83,7 +78,6 @@ def replace_recovery_codes(db: Session, user_id: uuid.UUID) -> list[str]:
 
 
 def accept_totp(credential: TwoFactorCredential, code: str, now: datetime) -> bool:
-    """Notes the step on the credential, so the same code can't be used twice."""
     code = codes.tidied(code)
     if not codes.is_totp_code(code):
         return False
@@ -96,7 +90,6 @@ def accept_totp(credential: TwoFactorCredential, code: str, now: datetime) -> bo
 
 
 def accept_recovery_code(db: Session, user_id: uuid.UUID, code: str) -> bool:
-    """Removes it on the way, so it works once."""
     used = db.scalar(
         delete(RecoveryCode)
         .where(
@@ -123,7 +116,6 @@ def remove_all(db: Session, user_id: uuid.UUID) -> None:
 def issue_challenge(
     db: Session, user_id: uuid.UUID, now: datetime
 ) -> tuple[str, datetime]:
-    """Replaces an open one, so an account has one at most."""
     remove_challenges(db, user_id)
     raw_challenge = generate_token()
     expires_at = now + settings.login_challenge_lifetime
@@ -140,7 +132,6 @@ def issue_challenge(
 
 
 def challenge_owner(db: Session, raw_challenge: str) -> uuid.UUID | None:
-    """No lock: only to learn which account to count and lock."""
     return db.scalar(
         select(LoginChallenge.user_id).where(
             LoginChallenge.token_hash == hash_token(raw_challenge)

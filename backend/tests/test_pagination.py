@@ -105,7 +105,7 @@ def test_cursor_holds_only_the_position() -> None:
         "A" * 30 + "==",
         "A" * 31 + "=",
         "A" * 31 + "\n",
-        "A" * 31 + "+",  # standard base64, not the URL-safe alphabet
+        "A" * 31 + "+",
         "A" * 31 + "/",
         "é" * 32,
         "é" * 16,
@@ -124,7 +124,6 @@ def test_malformed_cursor_is_rejected(value: str) -> None:
     [
         2**63 - 1,
         -(2**63),
-        # One microsecond outside what a datetime can hold, either side.
         253_402_300_800_000_000,
         -62_135_596_800_000_001,
     ],

@@ -16,7 +16,6 @@ from app.services import rate_limit
 from helpers import PASSWORD, log_in
 
 ALICE = "alice@example.com"
-# TestClient's own address, which the per-IP counter is keyed by.
 ADDRESS = "testclient"
 NEW_PASSWORD = "an entirely different passphrase"
 NOT_A_CODE = "000000"
@@ -48,7 +47,6 @@ def turn_on(client: TestClient, clock) -> Enrolled:
         json={"password": PASSWORD, "code": app_code(secret, clock)},
     )
     assert confirmed.status_code == 200, confirmed.text
-    # On to a step whose code hasn't been used.
     clock.advance(seconds=codes.STEP_SECONDS)
     return Enrolled(secret, confirmed.json()["recovery_codes"])
 
@@ -120,9 +118,6 @@ def alive_sessions(session: Session) -> int:
     )
 
 
-# Two-factor login off: as before
-
-
 @pytest.mark.parametrize("action", ACTIONS)
 def test_with_it_off_the_password_alone_is_enough_as_before(
     alice_client: TestClient, session: Session, alice_account: User, action: str
@@ -161,9 +156,6 @@ def test_with_it_off_a_full_code_counter_blocks_nothing(
     answer = act(alice_client, action)
 
     assert answer.status_code == DONE[action], answer.text
-
-
-# Two-factor login on: the right code
 
 
 @pytest.mark.parametrize("action", ACTIONS)
@@ -220,9 +212,6 @@ def test_with_it_on_a_recovery_code_lets_the_action_through_and_is_used_up(
         alice_client, action, password=password, code=recovery, new_password=PASSWORD
     )
     assert again.json() == WRONG_CODE
-
-
-# Two-factor login on: refused
 
 
 @pytest.mark.parametrize("action", ACTIONS)
@@ -324,11 +313,7 @@ def test_wrong_codes_are_limited_and_tell_the_owner_once(
     assert refused.headers["retry-after"].isdigit()
     assert not took_effect(session, alice_id, action, refused)
     assert outbox.two_factor_failures == [ALICE]
-    # Wrong codes, not wrong passwords.
     assert attempts(session, alice_account)["password"] == 0
-
-
-# What it tells the owner, and what it leaves alone
 
 
 @pytest.mark.parametrize(("action", "told"), [("export", [ALICE]), ("change", [ALICE]), ("delete", [])])
@@ -397,9 +382,6 @@ def test_a_password_change_with_a_code_ends_the_other_sessions_as_before(
     assert alive_sessions(session) == 1
     assert other.get("/auth/me").status_code == 401
     assert alice_client.get("/auth/me").status_code == 200
-
-
-# A recovery code is spent only by an action that happens
 
 
 @pytest.mark.parametrize(

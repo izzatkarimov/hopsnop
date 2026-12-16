@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 class Repost(Base):
     __tablename__ = "reposts"
     __table_args__ = (
-        # Reposts of a post and the derived count; the key covers lookups by user.
         Index("ix_reposts_post_id", "post_id"),
     )
 

@@ -2,7 +2,7 @@ import os
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 
-# Settings load at import, and production refuses without its own; switched back below.
+# Settings load at import, and production refuses to load without its own.
 os.environ.setdefault("ENVIRONMENT", "development")
 
 import httpx
@@ -37,7 +37,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
         with engine.connect() as connection:
             found = tables_with_rows(connection)
     except SQLAlchemyError as error:
-        # Error kind only: its text can hold the connection password.
+        # Only the error kind, as its text can hold the connection password.
         pytest.exit(
             "\nThe tests were not run: the database could not be checked "
             f"({type(error).__name__}). Is it running, and is its schema "
@@ -132,9 +132,7 @@ def _image_store(
 
 @pytest.fixture(autouse=True)
 def _production_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Production behaviour whatever .env says; development tests switch it themselves.
     monkeypatch.setattr(settings, "environment", "production")
-    # Nor does a Resend key in .env ever reach a test.
     monkeypatch.setattr(settings, "resend_api_key", None)
     monkeypatch.setattr(settings, "email_from", None)
 
@@ -185,7 +183,6 @@ def _email_outbox(outbox: Outbox) -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
-    # httpx's network transport refuses; the test client and MockTransport don't use it.
     def refuse(self: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
         raise AssertionError(f"A test tried to reach {request.url.host}.")
 
@@ -195,7 +192,6 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def make_client(session: Session) -> Iterator[Callable[..., TestClient]]:
     def use_test_session() -> Iterator[Session]:
-        # A commit only releases a savepoint here; real requests see committed data.
         session.commit()
         try:
             yield session

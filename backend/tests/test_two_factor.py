@@ -94,7 +94,6 @@ def turn_on(client: TestClient, clock) -> Enrolled:
     secret = secret_from(started)
     confirmed = confirm(client, code_at(secret, clock))
     assert confirmed.status_code == 200, confirmed.text
-    # On to a step whose code hasn't been used.
     clock.advance(seconds=codes.STEP_SECONDS)
     return Enrolled(secret, confirmed.json()["recovery_codes"])
 
@@ -121,9 +120,6 @@ def count(session: Session, model: type, *where: object) -> int:
 
 def alive_sessions(session: Session) -> int:
     return count(session, UserSession, UserSession.revoked_at.is_(None))
-
-
-# The code itself
 
 
 @pytest.mark.parametrize(
@@ -159,9 +155,6 @@ def test_a_replayed_step_and_any_before_it_are_refused() -> None:
     for after in (step, step + 1):
         code = codes.hotp(secret, step)
         assert codes.matching_step(secret, code, when, after=after) is None
-
-
-# Turning it on
 
 
 def test_start_returns_the_uri_and_the_secret_and_changes_nothing_yet(
@@ -312,9 +305,6 @@ def test_a_wrong_code_uses_up_no_password_attempt(
 
     key = rate_limit.key_hash("password-confirmation:account", str(alice_account.id))
     assert session.scalar(select(RateLimit.count).where(RateLimit.key_hash == key)) == 0
-
-
-# Login
 
 
 def test_the_password_alone_starts_no_session_and_sets_no_cookie(
@@ -535,7 +525,6 @@ def test_one_step_of_drift_is_accepted_and_two_are_not(
     accepted: bool,
 ) -> None:
     enrolled = turn_on(alice_client, now)
-    # So that the step before this one is later than the code that confirmed.
     now.advance(seconds=5 * codes.STEP_SECONDS)
     other = make_client()
 
@@ -620,9 +609,6 @@ def test_a_deactivated_account_is_refused_at_the_second_step(
     assert answer.json() == DEAD_CHALLENGE_ANSWER
 
 
-# Recovery codes
-
-
 def test_each_recovery_code_works_once_and_the_count_goes_down(
     alice_client: TestClient, make_client, session: Session, alice_account: User, now
 ) -> None:
@@ -679,9 +665,6 @@ def test_replacing_recovery_codes_with_it_off_is_refused(
     assert answer.json() == {"detail": "Two-factor login is off."}
 
 
-# Turning it off
-
-
 @pytest.mark.parametrize("with_code", ["totp", "recovery"])
 def test_turning_it_off_needs_password_and_code_and_removes_everything(
     alice_client: TestClient,
@@ -734,9 +717,6 @@ def test_turning_it_off_with_only_a_pending_secret_is_refused(
     assert answer.json() == {"detail": "Two-factor login is off."}
 
 
-# Sessions
-
-
 @pytest.mark.parametrize("action", ["on", "off", "replace"])
 def test_other_sessions_end_and_the_current_one_stays(
     alice_client: TestClient,
@@ -747,7 +727,6 @@ def test_other_sessions_end_and_the_current_one_stays(
     action: str,
 ) -> None:
     enrolled = turn_on(alice_client, now) if action != "on" else None
-    # A session that exists before the action, whichever way it has to be started.
     elsewhere = make_client()
     if enrolled:
         answer = second_step(
@@ -849,9 +828,6 @@ def test_a_password_change_voids_open_challenges_and_clears_the_counter(
     assert count(session, TwoFactorCredential) == 1
 
 
-# Limits
-
-
 def test_wrong_codes_are_limited_per_account_whatever_the_ip(
     alice_client: TestClient,
     make_client,
@@ -928,9 +904,6 @@ def test_wrong_codes_on_turning_it_off_count_against_the_same_limit(
     assert count(session, TwoFactorCredential) == 1
 
 
-# Notices
-
-
 def fill_the_failure_counter(make_client, challenge: str) -> list[int]:
     return [
         second_step(
@@ -984,7 +957,6 @@ def test_a_filled_failure_counter_tells_the_owner_once_per_window(
     assert last.json() == WRONG_CODE_ANSWER
     assert outbox.two_factor_failures == [ALICE]
 
-    # Filled again in the same window, once places are free.
     session.execute(
         RateLimit.__table__.update()
         .where(
@@ -1143,9 +1115,6 @@ def test_a_security_notice_uses_up_nothing_of_a_clients_allowance(
     assert row.client_hash is None
 
 
-# Lock order
-
-
 def statements_of(action: Callable[[], object]) -> list[str]:
     statements: list[str] = []
 
@@ -1229,9 +1198,6 @@ def test_turning_it_off_locks_the_account_then_writes_and_only_then_takes_the_em
         ("UPDATE sessions SET",),
         ("pg_advisory_xact_lock",),
     )
-
-
-# The secret at rest and in the open
 
 
 def test_the_secret_is_encrypted_at_rest_and_opens_only_with_the_key_and_for_its_account(

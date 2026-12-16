@@ -31,11 +31,11 @@ READS = ["single post", "user's posts", "feed"]
 
 @dataclass(frozen=True)
 class Kind:
-    name: str  # the last segment of the path
+    name: str
     model: type[Like] | type[Repost]
-    state: str  # in the answer to a change: is it there now?
-    count: str  # in that answer and in a post: how many are there?
-    by_me: str  # in a post: is the reader's own there?
+    state: str
+    count: str
+    by_me: str
 
 
 LIKE = Kind("like", Like, "liked", "like_count", "liked_by_me")
@@ -408,7 +408,6 @@ def test_row_that_is_already_there_is_not_an_error(
     bob_account: User,
     kind: Kind,
 ) -> None:
-    # What a request finds when another, sent at the same moment, wrote first.
     post = add_post(session, alice_account)
     add_interaction(session, kind, bob_account, post)
 
@@ -1138,7 +1137,6 @@ def test_feed_takes_one_query_however_many_posts_likes_and_reposts_there_are(
     client: TestClient, session: Session, alice_account: User
 ) -> None:
     add_post(session, alice_account)
-    # Like a real request, which starts with nothing loaded.
     session.expunge_all()
     with recorded_selects() as with_one:
         assert len(feed(client, limit=50)["items"]) == 1

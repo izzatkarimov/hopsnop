@@ -1,5 +1,3 @@
-"""The client supplies only text and post ids, never an author or a timestamp."""
-
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -24,7 +22,6 @@ from app.services.auth import hold_account
 from app.services.users import ACCOUNT_IS_SHOWN, is_followed_by
 
 EDIT_WINDOW_MINUTES = 60
-# From created_at, never stored, so editing doesn't move the deadline.
 EDIT_WINDOW = timedelta(minutes=EDIT_WINDOW_MINUTES)
 
 
@@ -65,17 +62,15 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-# Which posts are shown is decided here, through ``_visible_posts``, and nowhere else.
+# Which posts are shown is decided here, in _visible_posts, and nowhere else.
 
 
-# To the database, both are a row saying "this user, this post".
 _Interaction = type[Like] | type[Repost]
 
 
 def _count_of(
     kind: _Interaction, post_id: ColumnElement[uuid.UUID] | uuid.UUID
 ) -> ScalarSelect[int]:
-    """Counted from the rows every time, so no stored counter can drift."""
     return (
         select(func.count())
         .select_from(kind)
@@ -152,7 +147,6 @@ def list_for_you_feed(
     limit: int,
     after: Cursor | None = None,
 ) -> Page[Post]:
-    """Not a recommendation: every shown post, newest first, replies included."""
     return paginate(
         db,
         _visible_posts(viewer),
@@ -169,7 +163,6 @@ def list_following_feed(
     limit: int,
     after: Cursor | None = None,
 ) -> Page[Post]:
-    """Worked out from ``follows`` per query, so unfollowing takes effect at once."""
     return paginate(
         db,
         _visible_posts(viewer).where(is_followed_by(viewer, Post.author_id)),
@@ -187,7 +180,6 @@ def list_replies(
     limit: int,
     after: Cursor | None = None,
 ) -> Page[Post]:
-    """A post that isn't shown is not found, so its replies can't be listed via it."""
     shown = db.scalar(
         select(Post.id)
         .join(Post.author)
@@ -212,7 +204,6 @@ def create_post(
     content: str,
     parent_post_id: uuid.UUID | None = None,
 ) -> Post:
-    """The author's account, then the parent, are held until the reply is written."""
     hold_account(db, author)
     if parent_post_id is not None:
         _referred_to(db, author, parent_post_id, not_found=ParentPostNotFoundError)
@@ -226,7 +217,6 @@ def create_post(
         updated_at=now,
     )
     db.add(post)
-    # Assigns the id, needed to read the post back.
     db.flush()
     post_id = post.id
     db.commit()
@@ -236,10 +226,8 @@ def create_post(
 def update_post(db: Session, user: User, post_id: uuid.UUID, *, content: str) -> Post:
     post = _own_post_for_change(db, user, post_id)
     now = _now()
-    # Closes at the deadline itself: created 12:00, editable until 12:59:59.
     if now >= post.created_at + EDIT_WINDOW:
         raise EditWindowExpiredError
-    # The same text isn't an edit.
     if content != post.content:
         post.content = content
         post.updated_at = now
@@ -248,7 +236,6 @@ def update_post(db: Session, user: User, post_id: uuid.UUID, *, content: str) ->
 
 
 def delete_post(db: Session, user: User, post_id: uuid.UUID) -> None:
-    """No text or author is kept; a post with replies stays as a tombstone."""
     # Before the post is locked, per the erasure lock order.
     erasure.lock_erasure(db)
     post = _own_post_for_change(db, user, post_id)
@@ -257,7 +244,6 @@ def delete_post(db: Session, user: User, post_id: uuid.UUID) -> None:
 
 
 def _own_post_for_change(db: Session, user: User, post_id: uuid.UUID) -> Post:
-    """A post the user can't see is not found, not forbidden; locked until commit."""
     post = db.scalar(
         _visible_posts(user).where(Post.id == post_id).with_for_update(of=Post)
     )
@@ -275,7 +261,6 @@ def _referred_to(
     *,
     not_found: type[PostError],
 ) -> None:
-    """FOR KEY SHARE until commit, so the post can't go before the row is written."""
     found = db.scalar(
         select(Post.id)
         .join(Post.author)
@@ -312,12 +297,10 @@ def _set_interaction(
     *,
     wanted: bool,
 ) -> InteractionState:
-    """Idempotent; the user's account, then the post, are held against deletion."""
     hold_account(db, user)
     _referred_to(db, user, post_id, not_found=PostNotFoundError)
 
     if wanted:
-        # The primary key rules out a second row, so racing inserts can't both land.
         db.execute(
             insert(kind)
             .values(user_id=user.id, post_id=post_id)
@@ -328,7 +311,6 @@ def _set_interaction(
             delete(kind).where(kind.user_id == user.id, kind.post_id == post_id)
         )
 
-    # Read after the change, in its transaction: what the database holds.
     active, count = db.execute(
         select(_made_by(kind, post_id, user), _count_of(kind, post_id))
     ).one()

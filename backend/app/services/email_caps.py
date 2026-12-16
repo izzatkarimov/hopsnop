@@ -1,5 +1,3 @@
-"""Daily caps on email, decided before anything is queued; a skip never shows."""
-
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -12,11 +10,11 @@ from app.services.rate_limit import key_hash
 
 logger = logging.getLogger(__name__)
 
-# Fixed, not a setting: the purge goes by it too, and cron would have to match.
+# Fixed rather than a setting, because the purge relies on the same value.
 WINDOW_HOURS = 24
 WINDOW = timedelta(hours=WINDOW_HOURS)
 
-# Lock order in ``erasure``. Requests take turns here: take it last, commit soon after.
+# Take this lock last, per the order in erasure, and commit soon after.
 EMAIL_LOCK_KEY = 0x686F70736E6F71
 
 
@@ -33,12 +31,12 @@ def _client_hash(client: str) -> str:
 
 
 def take_place(db: Session, *, email: str, client: str | None) -> bool:
-    """False if a cap is reached; no ``client``, no cap per client. Caller must commit."""
+    """False if a cap is reached. The caller must commit."""
     db.execute(select(func.pg_advisory_xact_lock(EMAIL_LOCK_KEY)))
     address_hash = _address_hash(email)
     client_hash = _client_hash(client) if client is not None else None
     now = _now()
-    # Own statement, begun after the lock: it sees what the last holder committed.
+    # Own statement after the lock, so it sees what the last holder committed.
     total, for_address_from_client = db.execute(
         select(
             func.count(),
@@ -72,7 +70,7 @@ def take_place(db: Session, *, email: str, client: str | None) -> bool:
 
 
 def forget_address(db: Session, email: str) -> None:
-    """Blanks, not deletes: removing the rows would hand their places back to anyone."""
+    """Blanks rather than deletes, since removing rows would hand their places back."""
     db.execute(
         update(QueuedEmail)
         .where(QueuedEmail.address_hash == _address_hash(email))

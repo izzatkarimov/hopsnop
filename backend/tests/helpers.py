@@ -30,7 +30,7 @@ from app.models import (
 )
 
 PASSWORD = "correct horse battery staple"
-# Hashed once: Argon2 is slow by design.
+# Hashed once, because Argon2 is slow by design.
 PASSWORD_HASH = hash_password(PASSWORD)
 
 SENSITIVE_KEYS = {"password", "new_password", "password_hash", "token", "token_hash"}
@@ -105,7 +105,6 @@ def picture(
 
 
 JPEG = picture()
-# For rows written directly to the database; files go into the store as they are.
 STORED_PICTURE = picture("WEBP", (32, 24))
 
 
@@ -206,7 +205,6 @@ def let_cooldown_pass(session: Session) -> None:
 
 
 def post_columns(session: Session, post_id: object) -> dict[str, object]:
-    """Plain query: what's in the database, not what a session object remembers."""
     row = session.execute(select(Post.__table__).where(Post.id == post_id)).one()
     return dict(row._mapping)
 
@@ -284,7 +282,6 @@ def session_token(client: TestClient) -> str | None:
 
 
 def plant_session_cookie(client: TestClient, value: str) -> None:
-    # The jar's domain and path for test-server cookies: a later Set-Cookie replaces it.
     client.cookies.set(
         settings.session_cookie,
         value,

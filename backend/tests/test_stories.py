@@ -59,7 +59,6 @@ NOT_VIEWED = {"viewed": False}
 DAY = timedelta(hours=24)
 MINUTE = timedelta(minutes=1)
 SECOND = timedelta(seconds=1)
-# Well formed, but its time lies beyond the year 9999.
 IMPOSSIBLE_TIME_CURSOR = base64.urlsafe_b64encode(
     struct.pack(">q16s", 2**63 - 1, bytes(16))
 ).decode("ascii")
@@ -1097,7 +1096,6 @@ def test_row_that_is_already_there_is_not_an_error(
     bob_account: User,
     followed: None,
 ) -> None:
-    # What a request finds when another, sent at the same moment, wrote first.
     story = add_story(session, alice_account)
     add_view(session, story, bob_account)
 
@@ -1619,7 +1617,6 @@ def test_forged_cursor_cannot_reach_a_hidden_story(
     just_after = encode_cursor(
         Cursor(created_at=hidden.created_at + SECOND, id=hidden.id)
     )
-    # The same instant, and an id that sorts after every other.
     exactly_at = encode_cursor(
         Cursor(created_at=hidden.created_at, id=uuid.UUID(int=2**128 - 1))
     )

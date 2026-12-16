@@ -242,7 +242,6 @@ def test_count_stands_even_if_the_request_is_rolled_back(session: Session) -> No
     limit = Limit("test", "subject", 1)
     rate_limit.count(session, limit)
 
-    # What a failing request does with everything it has not committed.
     session.rollback()
 
     assert counters(session) == {key_hash("test", "subject"): 1}

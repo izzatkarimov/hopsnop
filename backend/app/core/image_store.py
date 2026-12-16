@@ -1,5 +1,3 @@
-"""Picture files by id; the folder may hold more files than rows, never fewer."""
-
 import os
 import tempfile
 import uuid
@@ -11,13 +9,11 @@ from pathlib import Path
 from app.core.config import settings
 
 SUFFIX = ".webp"
-# Renamed into place once complete, so a picture is there whole or not at all.
 _PARTIAL = ".part"
 
 
 @dataclass(frozen=True)
 class StoredFile:
-    # None for a file whose name is no picture's.
     image_id: uuid.UUID | None
     name: str
     modified_at: datetime
@@ -52,7 +48,6 @@ class ImageStore:
             return None
 
     def delete(self, image_ids: Iterable[uuid.UUID]) -> int:
-        """Missing files are skipped; returns how many were removed."""
         removed = 0
         for image_id in image_ids:
             try:

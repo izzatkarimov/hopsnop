@@ -68,7 +68,6 @@ def removed(**counts: int) -> dict[str, int]:
 
 @pytest.fixture(autouse=True)
 def _accounts_are_purged(monkeypatch: pytest.MonkeyPatch) -> None:
-    # On for the rule's tests; those of the switch itself turn it off again.
     monkeypatch.setattr(settings, "purge_unverified_accounts", True)
 
 
@@ -184,7 +183,6 @@ def add_counter(session: Session, window_start: datetime, count: int = 3) -> str
 
 
 def a_counter(session: Session, ended: datetime) -> tuple[type, object]:
-    # Its window was over at ``ended``: it began one window before.
     return RateLimit, add_counter(session, ended - settings.rate_limit_window)
 
 

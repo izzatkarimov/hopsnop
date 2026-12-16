@@ -288,7 +288,6 @@ def test_the_limit_counts_characters_not_bytes(
 def test_application_and_database_agree_on_the_length_of_a_post(
     alice_client: TestClient, session: Session
 ) -> None:
-    # 300 characters, 1200 bytes: the constraint must count as validation does.
     body = create(alice_client, "😀" * 300).json()
 
     stored_length = session.scalar(
@@ -314,10 +313,10 @@ def test_empty_content_is_rejected(alice_client: TestClient, session: Session) -
         "\r\n",
         " \n\t \r\n ",
         " " * 300,
-        " ",  # no-break space
-        " ",  # em space
-        "　",  # ideographic space
-        " ",  # line separator
+        " ",
+        " ",
+        "　",
+        " ",
         "   　 ",
     ],
 )
@@ -381,7 +380,6 @@ def test_null_character_is_rejected(alice_client: TestClient, session: Session) 
 def test_text_that_is_not_valid_unicode_is_rejected(
     alice_client: TestClient, session: Session
 ) -> None:
-    # A lone surrogate: representable in JSON, but not a character.
     response = alice_client.post(
         "/posts",
         content='{"content": "broken \\ud800 text"}',

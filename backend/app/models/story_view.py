@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 class StoryView(Base):
     __tablename__ = "story_views"
     __table_args__ = (
-        # Reversed primary key: which stories has this user already seen.
         Index("ix_story_views_viewer_id_story_id", "viewer_id", "story_id"),
     )
 

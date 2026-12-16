@@ -205,16 +205,16 @@ def test_the_window_is_exactly_60_minutes() -> None:
 def test_editing_does_not_reset_the_window(
     alice_client: TestClient, session: Session, clock
 ) -> None:
-    post = create(alice_client)  # created at 12:00, say
+    post = create(alice_client)
 
-    clock.advance(minutes=40)  # 12:40
+    clock.advance(minutes=40)
     assert edit(alice_client, post["id"], "First edit").status_code == 200
-    clock.advance(minutes=10)  # 12:50
+    clock.advance(minutes=10)
     assert edit(alice_client, post["id"], "Second edit").status_code == 200
-    clock.advance(minutes=9, seconds=59)  # 12:59:59
+    clock.advance(minutes=9, seconds=59)
     assert edit(alice_client, post["id"], "Third edit").status_code == 200
 
-    clock.advance(seconds=1)  # 13:00:00
+    clock.advance(seconds=1)
     response = edit(alice_client, post["id"], "Too late")
 
     assert response.status_code == 409
@@ -244,7 +244,6 @@ def test_post_that_is_too_old_stays_locked(
 def test_the_window_holds_with_the_real_clock(
     alice_client: TestClient, session: Session, alice_account: User
 ) -> None:
-    # No controlled clock here: the rows are moved into the past instead.
     fresh = add_post(session, alice_account, created_at=minutes_ago(59))
     old = add_post(session, alice_account, created_at=minutes_ago(61))
 
@@ -257,7 +256,7 @@ def test_each_post_has_its_own_window(alice_client: TestClient, clock) -> None:
     clock.advance(minutes=45)
     newer = create(alice_client, "Newer")
 
-    clock.advance(minutes=20)  # older is 65 minutes old, newer 20
+    clock.advance(minutes=20)
 
     assert edit(alice_client, older["id"]).status_code == 409
     assert edit(alice_client, newer["id"]).status_code == 200

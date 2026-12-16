@@ -1,5 +1,3 @@
-"""TOTP per RFC 6238, the secret's encryption and recovery-code hashing; no database."""
-
 import base64
 import hashlib
 import hmac
@@ -17,7 +15,6 @@ from app.core.config import settings
 ISSUER = "Hopsnop"
 STEP_SECONDS = 30
 DIGITS = 6
-# The previous and next step, for clocks that differ.
 DRIFT_STEPS = 1
 
 _SECRET_BYTES = 20
@@ -25,7 +22,6 @@ _NONCE_BYTES = 12
 _TOTP_PATTERN = re.compile(r"[0-9]{6}")
 
 RECOVERY_CODE_COUNT = 10
-# Crockford's base32: no I, L, O or U to misread. 16 characters are 80 random bits.
 _RECOVERY_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 _RECOVERY_CODE_LENGTH = 16
 _RECOVERY_GROUP = 4
@@ -43,7 +39,6 @@ def step_at(when: datetime) -> int:
 
 
 def tidied(code: str) -> str:
-    """As apps and people write them: spaces and dashes mean nothing, nor does case."""
     return code.replace(" ", "").replace("-", "").upper()
 
 
@@ -54,7 +49,6 @@ def is_totp_code(code: str) -> bool:
 def matching_step(
     secret: bytes, code: str, when: datetime, *, after: int | None
 ) -> int | None:
-    """The newest step within drift that the code fits, if it's later than ``after``."""
     current = step_at(when)
     found = None
     for step in range(current - DRIFT_STEPS, current + DRIFT_STEPS + 1):
@@ -87,12 +81,11 @@ def otpauth_uri(secret: bytes, username: str) -> str:
 
 
 def _subkey(purpose: bytes) -> bytes:
-    """One setting, and a key of its own for each use."""
     return hmac.new(settings.two_factor_key_bytes, purpose, hashlib.sha256).digest()
 
 
 def encrypt_secret(secret: bytes, user_id: uuid.UUID) -> bytes:
-    """The account is authenticated with it: a value copied to another row won't open."""
+    """Bound to the account, so a ciphertext copied to another row won't decrypt."""
     nonce = secrets.token_bytes(_NONCE_BYTES)
     cipher = AESGCM(_subkey(b"hopsnop two-factor secret"))
     return nonce + cipher.encrypt(nonce, secret, user_id.bytes)
@@ -119,7 +112,7 @@ def _new_recovery_code() -> str:
 
 
 def recovery_code_hash(user_id: uuid.UUID, code: str) -> str:
-    """Fast is enough: 80 random bits can't be guessed, whatever the hash costs."""
+    """Fast is enough, since 80 random bits can't be guessed whatever the hash costs."""
     message = user_id.bytes + tidied(code).encode("utf-8")
     return hmac.new(
         _subkey(b"hopsnop recovery codes"), message, hashlib.sha256

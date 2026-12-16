@@ -1,5 +1,3 @@
-"""Account email; a link's raw token is logged only by the development sender."""
-
 import html
 import logging
 from dataclasses import dataclass
@@ -34,7 +32,7 @@ class EmailSender(Protocol):
 
 
 class ConsoleEmailSender:
-    """Development only; WARNING so it shows with the default logging setup."""
+    """WARNING, so it shows with the default logging setup."""
 
     def send_email_verification(self, *, to: str, url: str) -> None:
         logger.warning("[development] Email verification link for %s: %s", to, url)
@@ -59,7 +57,7 @@ class ConsoleEmailSender:
 
 
 class Link(str):
-    """A paragraph of an email that is a link."""
+    pass
 
 
 def _html_paragraph(paragraph: str) -> str:
@@ -80,7 +78,6 @@ class Email:
 
     @property
     def html(self) -> str:
-        """Escaped: no images and nothing loaded from elsewhere."""
         return "".join(_html_paragraph(paragraph) for paragraph in self.paragraphs)
 
 
@@ -114,7 +111,7 @@ def password_reset_email(url: str) -> Email:
 
 
 def registration_notice_email() -> Email:
-    # Nothing from the request: registering mustn't deliver anyone's words to any inbox.
+    # Nothing from the request, so registering can't deliver anyone's words.
     return Email(
         subject="Someone tried to register with your Hopsnop email address",
         paragraphs=(
@@ -182,8 +179,6 @@ def two_factor_failures_email() -> Email:
 
 
 class ResendEmailSender:
-    """Failures are logged by kind and status, not raised: the user can ask again."""
-
     def __init__(
         self,
         api_key: SecretStr,
@@ -192,7 +187,6 @@ class ResendEmailSender:
     ) -> None:
         self._api_key = api_key
         self._sender = sender
-        # Tests pass a mock; None is httpx's own, which reaches the network.
         self._transport = transport
 
     def send_email_verification(self, *, to: str, url: str) -> None:
@@ -238,7 +232,7 @@ class ResendEmailSender:
             logger.warning("A %s email was not sent: Resend timed out.", purpose)
             return
         except httpx.HTTPError as error:
-            # Class only: its message isn't this code's to vouch for.
+            # Only the exception class, since its message could contain anything.
             logger.warning(
                 "A %s email was not sent: %s.", purpose, type(error).__name__
             )
@@ -256,7 +250,6 @@ def get_email_sender() -> EmailSender:
         return ResendEmailSender(settings.resend_api_key, settings.email_from)
     if settings.is_development:
         return ConsoleEmailSender()
-    # Not reached: production doesn't start without both (app.core.config).
     raise RuntimeError("RESEND_API_KEY and EMAIL_FROM are not set")
 
 

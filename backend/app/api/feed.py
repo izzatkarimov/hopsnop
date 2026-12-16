@@ -4,7 +4,6 @@ from app.api.deps import DbSession, OptionalUser, Pagination, VerifiedUser, no_s
 from app.schemas.post import PostPageResponse, PostResponse
 from app.services import posts as posts_service
 
-# A post can vanish at any moment; no copy of an answer may outlive that.
 router = APIRouter(prefix="/feed", tags=["feed"], dependencies=[Depends(no_store)])
 
 
@@ -14,7 +13,6 @@ def get_for_you_feed(
     page: Pagination,
     db: DbSession,
 ) -> PostPageResponse:
-    """Every shown post, newest first, replies included. No authentication is needed."""
     posts = posts_service.list_for_you_feed(
         db,
         viewer,
@@ -33,7 +31,6 @@ def get_following_feed(
     page: Pagination,
     db: DbSession,
 ) -> PostPageResponse:
-    """Posts of users the caller follows, newest first, replies included."""
     posts = posts_service.list_following_feed(
         db,
         viewer,

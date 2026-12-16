@@ -1,5 +1,3 @@
-"""The privacy notice's periods (frontend/content/privacy/facts.json) against what runs."""
-
 import json
 import re
 from datetime import timedelta

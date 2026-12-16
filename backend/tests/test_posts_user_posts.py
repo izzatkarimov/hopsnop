@@ -45,7 +45,6 @@ POST_FIELDS = {
 USER_NOT_FOUND = {"detail": "User not found."}
 INVALID_CURSOR = {"detail": "Invalid cursor."}
 START = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
-# Well formed, but its time lies beyond the year 9999.
 IMPOSSIBLE_TIME_CURSOR = base64.urlsafe_b64encode(
     struct.pack(">q16s", 2**63 - 1, bytes(16))
 ).decode("ascii")
@@ -649,7 +648,6 @@ def test_forged_cursor_cannot_reach_deleted_posts(
     just_after = encode_cursor(
         Cursor(created_at=deleted.created_at + timedelta(seconds=1), id=deleted.id)
     )
-    # The same instant, and an id that sorts after every other.
     exactly_at = encode_cursor(
         Cursor(created_at=deleted.created_at, id=uuid.UUID(int=2**128 - 1))
     )

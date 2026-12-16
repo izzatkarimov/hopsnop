@@ -1,5 +1,3 @@
-"""Fields are listed in full, so a new model column is never exposed by accident."""
-
 import uuid
 from datetime import datetime
 from typing import Annotated
@@ -13,18 +11,17 @@ from pydantic import (
     computed_field,
 )
 
-# Matches the posts.content check; both count code points, so they agree on every text.
+# Matches the posts.content check, which also counts code points.
 POST_MAX_LENGTH = 300
 
 
 def _reject_nul(value: str) -> str:
-    # PostgreSQL can't store this character in text.
+    # PostgreSQL text can't store NUL.
     if "\x00" in value:
         raise ValueError("Must not contain null characters.")
     return value
 
 
-# Whitespace-only text is empty; too long is rejected, never cut.
 PostContent = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=POST_MAX_LENGTH),
@@ -43,8 +40,6 @@ class CreatePostRequest(BaseModel):
 
 
 class UpdatePostRequest(BaseModel):
-    """The text is all that can change."""
-
     content: PostContent = Field(
         description=f"1 to {POST_MAX_LENGTH} characters of plain text.",
     )
@@ -60,8 +55,6 @@ class PostAuthorResponse(BaseModel):
 
 
 class PostResponse(BaseModel):
-    """No deletion field: a deleted post is not returned at all."""
-
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -70,7 +63,6 @@ class PostResponse(BaseModel):
     parent_post_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
-    # Of those users, the caller only learns about themselves.
     like_count: int
     liked_by_me: bool
     repost_count: int
@@ -93,8 +85,6 @@ class RepostResponse(BaseModel):
 
 
 class PostPageResponse(BaseModel):
-    """Newest first."""
-
     items: list[PostResponse]
     next_cursor: str | None = Field(
         description=(

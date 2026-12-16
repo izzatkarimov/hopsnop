@@ -56,7 +56,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 def _my_profile_response(profile: OwnProfile) -> MyProfileResponse:
-    # Field by field, so the response holds exactly what is listed.
+    # Field by field, so nothing unlisted can leak into the response.
     user = profile.user
     return MyProfileResponse(
         id=user.id,
@@ -93,8 +93,7 @@ def update_my_profile(
     user: CurrentUser,
     db: DbSession,
 ) -> MyProfileResponse:
-    """Only the fields that are sent are changed; always the caller's profile."""
-    # Counted after validation, so a refused body costs nothing.
+    """Only the fields that are sent are changed."""
     rate_limit.count(db, profile_edit_limit(user.id))
     profile = users_service.update_profile(db, user, data.changes())
     return _my_profile_response(profile)
@@ -113,7 +112,7 @@ def set_my_avatar(
     user: VerifiedUser,
     db: DbSession,
 ) -> MyProfileResponse:
-    """Multipart form; redrawn as a 400x400 centre crop, no metadata kept."""
+    """Multipart form, redrawn as a 400x400 centre crop without metadata."""
     upload = read_picture_upload(db, user, image)
     return _my_profile_response(users_service.set_avatar(db, user, upload))
 
@@ -124,7 +123,6 @@ def set_my_avatar(
     dependencies=[Depends(no_store)],
 )
 def remove_my_avatar(user: CurrentUser, db: DbSession) -> MyProfileResponse:
-    """Removing a picture that is not there is not an error."""
     return _my_profile_response(users_service.remove_avatar(db, user))
 
 
@@ -146,11 +144,10 @@ def export_my_data(
     email_sender: EmailSenderDep,
     background_tasks: BackgroundTasks,
 ) -> Response:
-    """Password, and a code if it's on; a ZIP, not a snapshot of one moment."""
+    """A ZIP read over several queries, so not a snapshot of one moment."""
     user_id = current.user_id
     code = secret_or_none(data.code)
     try:
-        # Counted with the rest, kept only for an export that was made.
         export = password_and_code_checked(
             db,
             current,
@@ -181,17 +178,15 @@ def export_my_data(
     )
 
 
-# After /users/me, which wins; usernames have 3+ characters, so none is hidden.
+# Must stay after /users/me so that route wins.
 @router.get(
     "/{username}",
     response_model=PublicProfileResponse,
-    # `following` depends on who is asking.
     dependencies=[Depends(no_store)],
 )
 def get_profile(
     username: str, viewer: OptionalUser, db: DbSession
 ) -> PublicProfileResponse:
-    """No authentication is needed; `following` is false for an anonymous request."""
     canonical = canonical_username(username)
     profile = (
         users_service.get_public_profile(db, canonical, viewer) if canonical else None
@@ -213,7 +208,6 @@ def get_profile(
 def get_avatar(
     username: str, avatar_id: uuid.UUID, request: Request, db: DbSession
 ) -> Response:
-    """No authentication; 404 once replaced or removed; browsers may cache for a day."""
     data = users_service.read_avatar(db, _canonical(username), avatar_id)
     return picture_response(
         request, data, etag_of=avatar_id, cache_control="private, max-age=86400"
@@ -223,7 +217,6 @@ def get_avatar(
 @router.get(
     "/{username}/posts",
     response_model=PostPageResponse,
-    # Depends on the caller, and a post can be deleted at any moment.
     dependencies=[Depends(no_store)],
 )
 def list_user_posts(
@@ -232,7 +225,6 @@ def list_user_posts(
     page: Pagination,
     db: DbSession,
 ) -> PostPageResponse:
-    """Newest first, replies included. No authentication is needed."""
     canonical = canonical_username(username)
     if canonical is None:
         # Same answer as for an account that doesn't exist.
@@ -264,7 +256,6 @@ def _canonical(username: str) -> str:
     dependencies=[Depends(no_store)],
 )
 def follow_user(username: str, user: VerifiedUser, db: DbSession) -> FollowResponse:
-    """Takes effect at once; following a followed user is not an error."""
     following = users_service.set_follow(db, user, _canonical(username), following=True)
     return FollowResponse(following=following)
 
@@ -275,7 +266,6 @@ def follow_user(username: str, user: VerifiedUser, db: DbSession) -> FollowRespo
     dependencies=[Depends(no_store)],
 )
 def unfollow_user(username: str, user: VerifiedUser, db: DbSession) -> FollowResponse:
-    """Unfollowing a user who is not followed is not an error."""
     following = users_service.set_follow(
         db, user, _canonical(username), following=False
     )
@@ -290,7 +280,6 @@ def unfollow_user(username: str, user: VerifiedUser, db: DbSession) -> FollowRes
 def get_follow_status(
     username: str, viewer: OptionalUser, db: DbSession
 ) -> FollowResponse:
-    """No authentication is needed; always false for an anonymous caller."""
     following = users_service.get_follow_status(db, viewer, _canonical(username))
     return FollowResponse(following=following)
 
@@ -301,7 +290,6 @@ def get_follow_status(
     dependencies=[Depends(no_store)],
 )
 def list_followers(username: str, page: Pagination, db: DbSession) -> UserPageResponse:
-    """Most recent follower first. No authentication is needed."""
     users = users_service.list_followers(
         db, _canonical(username), limit=page.limit, after=page.after
     )
@@ -317,7 +305,6 @@ def list_followers(username: str, page: Pagination, db: DbSession) -> UserPageRe
     dependencies=[Depends(no_store)],
 )
 def list_following(username: str, page: Pagination, db: DbSession) -> UserPageResponse:
-    """Most recently followed first. No authentication is needed."""
     users = users_service.list_following(
         db, _canonical(username), limit=page.limit, after=page.after
     )

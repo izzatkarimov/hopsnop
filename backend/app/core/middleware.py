@@ -3,10 +3,8 @@ import json
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-# Those pages load a script and a stylesheet, which the policy below would block.
 _DOCUMENTATION_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc"})
 
-# JSON only: a response has no reason to load anything or render in a frame.
 _CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'"
 
 
@@ -23,8 +21,6 @@ def add_security_headers(
 
 
 class SecurityHeadersMiddleware:
-    """HSTS belongs to whatever terminates TLS, the page policy to the frontend."""
-
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
@@ -46,7 +42,7 @@ class SecurityHeadersMiddleware:
 
 
 class RequestBodyLimitMiddleware:
-    """413 for large bodies; with Transfer-Encoding a declared size binds nothing."""
+    """With Transfer-Encoding, a declared Content-Length binds nothing."""
 
     def __init__(
         self,
@@ -72,10 +68,8 @@ class RequestBodyLimitMiddleware:
                 await self.app(scope, receive, send)
             return
 
-        # No usable Content-Length; the limit is small, so hold the body to measure it.
         chunks: list[bytes] = []
         size = 0
-        # E.g. the client going away; passed on as it came.
         interruption: Message | None = None
         while True:
             message = await receive()
@@ -113,7 +107,6 @@ class RequestBodyLimitMiddleware:
         declared: bytes | None = None
         for name, value in scope["headers"]:
             if name == b"transfer-encoding":
-                # With Transfer-Encoding, chunks frame the body, not Content-Length.
                 return None
             if name == b"content-length" and declared is None:
                 declared = value
@@ -122,7 +115,6 @@ class RequestBodyLimitMiddleware:
         try:
             return int(declared)
         except ValueError:
-            # Not a number: measure it instead.
             return None
 
     @staticmethod

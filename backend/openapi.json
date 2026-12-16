@@ -103,7 +103,6 @@
           "auth"
         ],
         "summary": "Login Two Factor",
-        "description": "The second step: only here does a session start and the cookie get set.",
         "operationId": "login_two_factor_auth_login_two_factor_post",
         "requestBody": {
           "content": {
@@ -145,7 +144,6 @@
           "auth"
         ],
         "summary": "Start Two Factor",
-        "description": "A new secret, not active until confirmed; starting again replaces it.",
         "operationId": "start_two_factor_auth_two_factor_start_post",
         "requestBody": {
           "content": {
@@ -187,7 +185,7 @@
           "auth"
         ],
         "summary": "Confirm Two Factor",
-        "description": "Turns it on; the recovery codes are shown this once. Other sessions end.",
+        "description": "Turns it on, shows the recovery codes once and ends other sessions.",
         "operationId": "confirm_two_factor_auth_two_factor_confirm_post",
         "requestBody": {
           "content": {
@@ -229,7 +227,7 @@
           "auth"
         ],
         "summary": "Replace Recovery Codes",
-        "description": "A new set voids the old one; other sessions end.",
+        "description": "Voids the old codes and ends other sessions.",
         "operationId": "replace_recovery_codes_auth_two_factor_recovery_codes_post",
         "requestBody": {
           "content": {
@@ -271,7 +269,7 @@
           "auth"
         ],
         "summary": "Disable Two Factor",
-        "description": "Removes the secret, the recovery codes and open challenges; other sessions end.",
+        "description": "Removes the secret and recovery codes and ends other sessions.",
         "operationId": "disable_two_factor_auth_two_factor_disable_post",
         "requestBody": {
           "content": {
@@ -313,7 +311,6 @@
           "auth"
         ],
         "summary": "Logout",
-        "description": "Succeeds whether or not the request carried a usable session.",
         "operationId": "logout_auth_logout_post",
         "responses": {
           "204": {
@@ -513,7 +510,7 @@
           "auth"
         ],
         "summary": "Change Password",
-        "description": "Needs the current password, and a code if it's on; other sessions end.",
+        "description": "Ends other sessions once the password, and the code if it's on, are right.",
         "operationId": "change_password_auth_change_password_post",
         "requestBody": {
           "content": {
@@ -555,7 +552,7 @@
           "auth"
         ],
         "summary": "Delete Account",
-        "description": "Permanent; needs the password, and a code if it's on. Replies keep an empty place.",
+        "description": "Permanent, once the password, and the code if it's on, are right.",
         "operationId": "delete_account_auth_delete_account_post",
         "requestBody": {
           "content": {
@@ -691,7 +688,7 @@
           "users"
         ],
         "summary": "Update My Profile",
-        "description": "Only the fields that are sent are changed; always the caller's profile.",
+        "description": "Only the fields that are sent are changed.",
         "operationId": "update_my_profile_users_me_patch",
         "requestBody": {
           "content": {
@@ -733,7 +730,7 @@
           "users"
         ],
         "summary": "Set My Avatar",
-        "description": "Multipart form; redrawn as a 400x400 centre crop, no metadata kept.",
+        "description": "Multipart form, redrawn as a 400x400 centre crop without metadata.",
         "operationId": "set_my_avatar_users_me_avatar_put",
         "requestBody": {
           "content": {
@@ -773,7 +770,6 @@
           "users"
         ],
         "summary": "Remove My Avatar",
-        "description": "Removing a picture that is not there is not an error.",
         "operationId": "remove_my_avatar_users_me_avatar_delete",
         "responses": {
           "200": {
@@ -795,7 +791,7 @@
           "users"
         ],
         "summary": "Export My Data",
-        "description": "Password, and a code if it's on; a ZIP, not a snapshot of one moment.",
+        "description": "A ZIP read over several queries, so not a snapshot of one moment.",
         "operationId": "export_my_data_users_me_export_post",
         "requestBody": {
           "content": {
@@ -833,7 +829,6 @@
           "users"
         ],
         "summary": "Get Profile",
-        "description": "No authentication is needed; `following` is false for an anonymous request.",
         "operationId": "get_profile_users__username__get",
         "parameters": [
           {
@@ -876,7 +871,6 @@
           "users"
         ],
         "summary": "Get Avatar",
-        "description": "No authentication; 404 once replaced or removed; browsers may cache for a day.",
         "operationId": "get_avatar_users__username__avatar__avatar_id__get",
         "parameters": [
           {
@@ -925,7 +919,6 @@
           "users"
         ],
         "summary": "List User Posts",
-        "description": "Newest first, replies included. No authentication is needed.",
         "operationId": "list_user_posts_users__username__posts_get",
         "parameters": [
           {
@@ -1000,7 +993,6 @@
           "users"
         ],
         "summary": "Follow User",
-        "description": "Takes effect at once; following a followed user is not an error.",
         "operationId": "follow_user_users__username__follow_post",
         "parameters": [
           {
@@ -1041,7 +1033,6 @@
           "users"
         ],
         "summary": "Unfollow User",
-        "description": "Unfollowing a user who is not followed is not an error.",
         "operationId": "unfollow_user_users__username__follow_delete",
         "parameters": [
           {
@@ -1084,7 +1075,6 @@
           "users"
         ],
         "summary": "Get Follow Status",
-        "description": "No authentication is needed; always false for an anonymous caller.",
         "operationId": "get_follow_status_users__username__follow_status_get",
         "parameters": [
           {
@@ -1127,7 +1117,6 @@
           "users"
         ],
         "summary": "List Followers",
-        "description": "Most recent follower first. No authentication is needed.",
         "operationId": "list_followers_users__username__followers_get",
         "parameters": [
           {
@@ -1202,7 +1191,6 @@
           "users"
         ],
         "summary": "List Following",
-        "description": "Most recently followed first. No authentication is needed.",
         "operationId": "list_following_users__username__following_get",
         "parameters": [
           {
@@ -1277,7 +1265,6 @@
           "posts"
         ],
         "summary": "Create Post",
-        "description": "A reply if `parent_post_id` is given; the author is always the signed-in user.",
         "operationId": "create_post_posts_post",
         "requestBody": {
           "content": {
@@ -1319,7 +1306,6 @@
           "posts"
         ],
         "summary": "Get Post",
-        "description": "No authentication needed; 404 if deleted or its author's account isn't shown.",
         "operationId": "get_post_posts__post_id__get",
         "parameters": [
           {
@@ -1413,7 +1399,6 @@
           "posts"
         ],
         "summary": "Delete Post",
-        "description": "Only the caller's own post.",
         "operationId": "delete_post_posts__post_id__delete",
         "parameters": [
           {
@@ -1450,7 +1435,6 @@
           "posts"
         ],
         "summary": "List Replies",
-        "description": "Direct replies, newest first. No authentication; 404 if the post isn't shown.",
         "operationId": "list_replies_posts__post_id__replies_get",
         "parameters": [
           {
@@ -1526,7 +1510,6 @@
           "posts"
         ],
         "summary": "Like Post",
-        "description": "Only for a post the caller can see; any other is not found.",
         "operationId": "like_post_posts__post_id__like_post",
         "parameters": [
           {
@@ -1568,7 +1551,6 @@
           "posts"
         ],
         "summary": "Unlike Post",
-        "description": "Only for a post the caller can see; any other is not found.",
         "operationId": "unlike_post_posts__post_id__like_delete",
         "parameters": [
           {
@@ -1612,7 +1594,6 @@
           "posts"
         ],
         "summary": "Repost Post",
-        "description": "Only for a post the caller can see; any other is not found.",
         "operationId": "repost_post_posts__post_id__repost_post",
         "parameters": [
           {
@@ -1654,7 +1635,6 @@
           "posts"
         ],
         "summary": "Unrepost Post",
-        "description": "Only for a post the caller can see; any other is not found.",
         "operationId": "unrepost_post_posts__post_id__repost_delete",
         "parameters": [
           {
@@ -1698,7 +1678,6 @@
           "feed"
         ],
         "summary": "Get For You Feed",
-        "description": "Every shown post, newest first, replies included. No authentication is needed.",
         "operationId": "get_for_you_feed_feed_get",
         "parameters": [
           {
@@ -1764,7 +1743,6 @@
           "feed"
         ],
         "summary": "Get Following Feed",
-        "description": "Posts of users the caller follows, newest first, replies included.",
         "operationId": "get_following_feed_feed_following_get",
         "parameters": [
           {
@@ -1830,7 +1808,7 @@
           "stories"
         ],
         "summary": "Create Story",
-        "description": "Multipart form; redrawn at most 1440 px, no metadata kept; shown for 24 hours.",
+        "description": "Multipart form, redrawn at most 1440 px without metadata, shown for 24 hours.",
         "operationId": "create_story_stories_post",
         "requestBody": {
           "required": true,
@@ -1870,7 +1848,6 @@
           "stories"
         ],
         "summary": "List Stories",
-        "description": "Caller's and followed users' active stories, newest first; records no views.",
         "operationId": "list_stories_stories_get",
         "parameters": [
           {
@@ -1936,7 +1913,6 @@
           "stories"
         ],
         "summary": "Get Story",
-        "description": "The caller's own or a followed user's, else not found; records no view.",
         "operationId": "get_story_stories__story_id__get",
         "parameters": [
           {
@@ -1978,7 +1954,6 @@
           "stories"
         ],
         "summary": "Delete Story",
-        "description": "Only the caller's own; its views and picture go with it.",
         "operationId": "delete_story_stories__story_id__delete",
         "parameters": [
           {
@@ -2015,7 +1990,6 @@
           "stories"
         ],
         "summary": "Get Story Media",
-        "description": "Always a server-made WebP; who may see it is checked per request (`no-cache`).",
         "operationId": "get_story_media_stories__story_id__media_get",
         "parameters": [
           {
@@ -2055,7 +2029,7 @@
           "stories"
         ],
         "summary": "View Story",
-        "description": "Repeatable, counted once per user; an author's look at their own isn't a view.",
+        "description": "Repeatable, and counted once per user but never for the author.",
         "operationId": "view_story_stories__story_id__view_post",
         "parameters": [
           {
@@ -2188,7 +2162,7 @@
           "created_at"
         ],
         "title": "AccountResponse",
-        "description": "Has private fields such as the email address: only for the account's owner."
+        "description": "Only for the account's owner, as it has private fields such as the email."
       },
       "Body_create_story_stories_post": {
         "properties": {
@@ -2332,8 +2306,7 @@
         "required": [
           "password"
         ],
-        "title": "DeleteAccountRequest",
-        "description": "The password, and a code if it's on: the session says which account."
+        "title": "DeleteAccountRequest"
       },
       "ExportRequest": {
         "properties": {
@@ -2365,8 +2338,7 @@
         "required": [
           "password"
         ],
-        "title": "ExportRequest",
-        "description": "The password, and a code if it's on: the session says whose data."
+        "title": "ExportRequest"
       },
       "FollowResponse": {
         "properties": {
@@ -2444,8 +2416,7 @@
           "challenge",
           "expires_at"
         ],
-        "title": "LoginChallengeResponse",
-        "description": "The password was right; a code is needed, and no session exists yet."
+        "title": "LoginChallengeResponse"
       },
       "LoginRequest": {
         "properties": {
@@ -2575,7 +2546,7 @@
           "created_at"
         ],
         "title": "MyProfileResponse",
-        "description": "Has private fields such as the email address: only for the account's owner."
+        "description": "Only for the account's owner, as it has private fields such as the email."
       },
       "PostAuthorResponse": {
         "properties": {
@@ -2640,8 +2611,7 @@
           "items",
           "next_cursor"
         ],
-        "title": "PostPageResponse",
-        "description": "Newest first."
+        "title": "PostPageResponse"
       },
       "PostResponse": {
         "properties": {
@@ -2715,8 +2685,7 @@
           "reposted_by_me",
           "is_reply"
         ],
-        "title": "PostResponse",
-        "description": "No deletion field: a deleted post is not returned at all."
+        "title": "PostResponse"
       },
       "PublicProfileResponse": {
         "properties": {
@@ -2785,8 +2754,7 @@
           "following",
           "created_at"
         ],
-        "title": "PublicProfileResponse",
-        "description": "Shown to anyone, signed in or not."
+        "title": "PublicProfileResponse"
       },
       "RecoveryCodesResponse": {
         "properties": {
@@ -2802,8 +2770,7 @@
         "required": [
           "recovery_codes"
         ],
-        "title": "RecoveryCodesResponse",
-        "description": "Shown this once; only hashes are kept."
+        "title": "RecoveryCodesResponse"
       },
       "RegisterRequest": {
         "properties": {
@@ -3005,8 +2972,7 @@
           "items",
           "next_cursor"
         ],
-        "title": "StoryPageResponse",
-        "description": "Newest first."
+        "title": "StoryPageResponse"
       },
       "StoryResponse": {
         "properties": {
@@ -3085,8 +3051,7 @@
           "viewed_by_me",
           "view_count"
         ],
-        "title": "StoryResponse",
-        "description": "An expired or deleted story is not returned at all."
+        "title": "StoryResponse"
       },
       "StoryViewResponse": {
         "properties": {
@@ -3202,8 +3167,7 @@
         "required": [
           "content"
         ],
-        "title": "UpdatePostRequest",
-        "description": "The text is all that can change."
+        "title": "UpdatePostRequest"
       },
       "UpdateProfileRequest": {
         "properties": {
@@ -3237,7 +3201,7 @@
         },
         "type": "object",
         "title": "UpdateProfileRequest",
-        "description": "Only sent fields change; ``null`` clears ``bio``; other fields are ignored."
+        "description": "Only sent fields change, and null clears bio."
       },
       "UserPageResponse": {
         "properties": {
@@ -3296,8 +3260,7 @@
           "display_name",
           "avatar_url"
         ],
-        "title": "UserSummaryResponse",
-        "description": "Linked by username, so there is no id."
+        "title": "UserSummaryResponse"
       },
       "ValidationError": {
         "properties": {

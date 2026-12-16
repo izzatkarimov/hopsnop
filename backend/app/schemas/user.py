@@ -1,5 +1,3 @@
-"""Public and owner views are separate schemas, listed in full, so no column leaks."""
-
 import uuid
 from datetime import datetime
 from typing import Annotated, Self
@@ -30,7 +28,7 @@ def canonical_username(value: str) -> str | None:
 
 
 def _reject_nul(value: str) -> str:
-    # PostgreSQL can't store this character in text.
+    # PostgreSQL text can't store NUL.
     if "\x00" in value:
         raise ValueError("Must not contain null characters.")
     return value
@@ -53,7 +51,7 @@ Bio = Annotated[
 
 
 class UpdateProfileRequest(BaseModel):
-    """Only sent fields change; ``null`` clears ``bio``; other fields are ignored."""
+    """Only sent fields change, and null clears bio."""
 
     display_name: ProfileDisplayName | None = Field(
         default=None,
@@ -67,7 +65,6 @@ class UpdateProfileRequest(BaseModel):
     @field_validator("display_name")
     @classmethod
     def _not_null(cls, value: object) -> object:
-        # NOT NULL column: it can be changed but not cleared.
         if value is None:
             raise ValueError("This field cannot be null.")
         return value
@@ -85,8 +82,6 @@ class UpdateProfileRequest(BaseModel):
 
 
 class PublicProfileResponse(BaseModel):
-    """Shown to anyone, signed in or not."""
-
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -96,7 +91,6 @@ class PublicProfileResponse(BaseModel):
     avatar_url: str | None
     followers_count: int
     following_count: int
-    # The caller's own follow only; false when anonymous.
     following: bool
     created_at: datetime
 
@@ -106,8 +100,6 @@ class FollowResponse(BaseModel):
 
 
 class UserSummaryResponse(BaseModel):
-    """Linked by username, so there is no id."""
-
     model_config = ConfigDict(from_attributes=True)
 
     username: str
@@ -126,7 +118,7 @@ class UserPageResponse(BaseModel):
 
 
 class MyProfileResponse(BaseModel):
-    """Has private fields such as the email address: only for the account's owner."""
+    """Only for the account's owner, as it has private fields such as the email."""
 
     id: uuid.UUID
     username: str

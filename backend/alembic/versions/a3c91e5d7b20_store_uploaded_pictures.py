@@ -22,7 +22,6 @@ def upgrade() -> None:
     op.create_unique_constraint(op.f('uq_users_avatar_id'), 'users', ['avatar_id'])
     op.drop_column('users', 'avatar_url')
 
-    # A story needs a picture and none is in the store; views cascade with it.
     op.execute(sa.text('DELETE FROM stories'))
     op.drop_column('stories', 'media_url')
     op.add_column('stories', sa.Column('media_id', sa.Uuid(), nullable=False))

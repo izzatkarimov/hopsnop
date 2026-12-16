@@ -10,7 +10,6 @@ TEST_SUFFIX = "_test"
 
 
 def name_refusal(url: URL) -> str | None:
-    """Decided from the name alone, without connecting; no password is in it."""
     if (url.database or "").endswith(TEST_SUFFIX):
         return None
     return (
@@ -21,7 +20,6 @@ def name_refusal(url: URL) -> str | None:
         "Nothing was changed, and no connection was made. Point DATABASE_URL "
         "at the test database, for example:\n"
         f"  DATABASE_URL=postgresql+psycopg://…/{TEST_DATABASE} pytest\n"
-        "(see README, Tests).\n"
     )
 
 
@@ -47,7 +45,6 @@ def refusal(found: dict[str, int], url: URL) -> str:
         "for real.\nNothing was changed. Point DATABASE_URL at an empty, "
         "migrated database, for example:\n"
         f"  DATABASE_URL=postgresql+psycopg://…/{TEST_DATABASE} pytest\n"
-        "(see README, Tests).\n"
     )
 
 

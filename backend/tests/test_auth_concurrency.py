@@ -188,7 +188,6 @@ def test_redeeming_a_link_while_another_is_requested_fails_neither(
     asked = asking.post(request_path, json={"email": owner_account.email})
     assert asked.status_code == 202
     old_link = issued[-1]
-    # Old enough that asking again issues a new link and withdraws this one.
     with SessionLocal() as db:
         age = timedelta(seconds=settings.email_token_cooldown_seconds + 1)
         db.execute(
@@ -224,7 +223,6 @@ def test_redeeming_a_link_while_another_is_requested_fails_neither(
         redemption = pool.submit(redeem)
         let_run(redemption)
         gate.open()
-        # A deadlock would surface here, as the error of the request given up on.
         request_status = request.result(TIMEOUT)
         redemption_status = redemption.result(TIMEOUT)
 

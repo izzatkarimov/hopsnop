@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 class Like(Base):
     __tablename__ = "likes"
     __table_args__ = (
-        # Likes of a post and the derived count; the primary key covers lookups by user.
         Index("ix_likes_post_id", "post_id"),
     )
 

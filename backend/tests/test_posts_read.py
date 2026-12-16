@@ -378,7 +378,6 @@ def test_reading_a_post_does_not_read_the_authors_private_columns(
     client: TestClient, session: Session, alice_account: User
 ) -> None:
     post_id = add_post(session, alice_account).id
-    # Like a real request, which starts with nothing loaded.
     session.expunge_all()
 
     with recorded_selects() as statements:

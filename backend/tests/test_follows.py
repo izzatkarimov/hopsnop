@@ -408,7 +408,6 @@ def test_repeating_a_request_never_affects_another_users_follow(
 def test_row_that_is_already_there_is_not_an_error(
     bob_client: TestClient, session: Session, alice_account: User, bob_account: User
 ) -> None:
-    # What a request finds when another, sent at the same moment, wrote first.
     add_follow(session, bob_account, alice_account)
 
     response = follow(bob_client, "alice")

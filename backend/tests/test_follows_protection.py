@@ -107,7 +107,6 @@ def recorded_statements() -> Iterator[list[str]]:
     statements: list[str] = []
 
     def record(conn, cursor, statement, parameters, context, executemany) -> None:
-        # Savepoints belong to the test's transaction, not to the request.
         if "SAVEPOINT" not in statement:
             statements.append(" ".join(statement.split()))
 
@@ -485,7 +484,7 @@ def test_cross_site_follow_is_rejected_and_has_no_effect(
     "headers",
     [
         {"Origin": "null"},
-        {"Origin": "http://testserver"},  # this host, but not over HTTPS
+        {"Origin": "http://testserver"},
         {"Origin": "https://testserver.evil.example"},
         {"Origin": f"{settings.frontend_origin}.evil.example"},
         {"Referer": f"{FOREIGN_ORIGIN}/users/alice"},
@@ -510,7 +509,7 @@ def test_untrusted_origin_or_referer_is_rejected(
 @pytest.mark.parametrize(
     "headers",
     [
-        {},  # not sent by a browser acting for another site
+        {},
         {"Origin": OWN_ORIGIN},
         {"Origin": settings.frontend_origin},
         {"Referer": f"{OWN_ORIGIN}/docs"},
@@ -790,7 +789,6 @@ def test_rejected_input_is_not_echoed(
 def test_self_follow_is_a_client_error_never_a_server_error(
     make_client, session: Session, bob_account: User
 ) -> None:
-    # The client that would surface a database error as a 500.
     client = make_client(raise_server_exceptions=False)
     log_in(client, "bob")
 
@@ -814,7 +812,6 @@ def test_unexpected_error_reveals_nothing_and_leaves_nothing_behind(
     is_followed_by = users_service.is_followed_by
 
     def fail_once_the_change_is_made(viewer, user_id):
-        # By id, as after the write; not a query's users, as when a profile is read.
         if isinstance(user_id, uuid.UUID):
             raise RuntimeError("connection to postgresql://hopsnop:hopsnop@db failed")
         return is_followed_by(viewer, user_id)

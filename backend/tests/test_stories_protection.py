@@ -476,7 +476,6 @@ def test_unexpected_error_reveals_nothing_and_leaves_nothing_behind(
         raise RuntimeError("connection to postgresql://hopsnop:hopsnop@db failed")
 
     def fail_after_writing(*args: object, **kwargs: object):
-        # The view is written, and then the request fails before it commits.
         monkeypatch.setattr(stories_service, "exists", fail)
         return real(*args, **kwargs)
 

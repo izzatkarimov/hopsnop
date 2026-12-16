@@ -64,7 +64,6 @@ ADDRESS = "testclient"
 STORY = object()
 HOUR = timedelta(hours=1)
 WORLD_CODE = "ABCD-EFGH-JKMN-PQRS"
-# Tests share one password hash; one whose hash is searched for needs its own.
 OWN_HASH = hash_password(PASSWORD)
 
 
@@ -241,7 +240,6 @@ class World:
     alice: User
     bob: User
     carol: User
-    # Set once two-factor login is on: a recovery code that deletion can use.
     code: str | None = None
 
     def post(self, author: User, text: str, parent: Post | None = None) -> Post:
@@ -517,7 +515,6 @@ def test_check_fails_for_a_deletion_that_leaves_more_than_it_has_to(
     session = world.session
     everything(world)
     traces = traces_of(session, world.alice)
-    # A deletion that doesn't clear away the posts nothing answers.
     monkeypatch.setattr(erasure, "prune_tombstones", lambda db, post_ids: 0)
 
     assert remove(alice_client, code=world.code).status_code == 204
@@ -1596,7 +1593,6 @@ def test_deletion_is_all_or_nothing(
     with pytest.raises(RuntimeError):
         remove(alice_client, code=world.code)
 
-    # Attempts are counted, and committed, before anything is checked.
     assert without_counters(row_counts(session)) == without_counters(before)
     assert count(session, Post, Post.author_id == traces.user_id) == hers_before
     assert tombstones(session) == tombstones_before
@@ -1682,7 +1678,6 @@ def removed_once_authenticated(monkeypatch: pytest.MonkeyPatch) -> list[uuid.UUI
         if found is not None:
             removed.append(found.user_id)
             erasure.erase_account(db, found.user_id, datetime.now(timezone.utc))
-            # Committed as by the removing request; what this one read stays as read.
             expire, db.expire_on_commit = db.expire_on_commit, False
             db.commit()
             db.expire_on_commit = expire
@@ -1781,7 +1776,6 @@ def test_profile_change_needs_no_lock_of_its_own(
 
 
 def test_session_whose_account_cannot_be_read_any_more_has_no_account() -> None:
-    # Session row found, account row not: see ``test_account_deletion_concurrency``.
     class FoundWithoutItsAccount:
         user = None
 

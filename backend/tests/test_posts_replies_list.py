@@ -816,7 +816,6 @@ def test_forged_cursor_cannot_reach_a_hidden_reply(
     hidden = add_hidden_post(session, kind, parent=parent, created_at=START + MINUTE)
     cursors = [
         encode_cursor(Cursor(created_at=START + 2 * MINUTE, id=hidden.id)),
-        # The same instant, and an id that sorts after every other.
         encode_cursor(
             Cursor(created_at=START + MINUTE, id=uuid.UUID(int=2**128 - 1))
         ),
@@ -1129,7 +1128,6 @@ def test_list_takes_the_same_queries_however_many_replies_and_authors_there_are(
 ) -> None:
     parent_id = parent.id
     add_post(session, bob_account, "Reply", parent=parent)
-    # Like a real request, which starts with nothing loaded.
     session.expunge_all()
     with recorded_selects() as with_one:
         assert len(replies(client, parent_id, limit=50).json()["items"]) == 1

@@ -16,8 +16,6 @@ if TYPE_CHECKING:
 
 
 class Story(Base):
-    """``expires_at`` has no database default: the application decides the lifetime."""
-
     __tablename__ = "stories"
     __table_args__ = (
         CheckConstraint("media_type IN ('image', 'video')", name="media_type_valid"),
@@ -32,7 +30,6 @@ class Story(Base):
     author_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"),
     )
-    # The file is made by this server and removed with the story.
     media_id: Mapped[uuid.UUID] = mapped_column(unique=True)
     media_width: Mapped[int]
     media_height: Mapped[int]
@@ -41,7 +38,7 @@ class Story(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
 
-    # Not stored: computed by ``_visible_stories``; the count is for the author only.
+    # Computed by _visible_stories, for the author only.
     view_count: Mapped[int | None] = query_expression()
     viewed_by_me: Mapped[bool] = query_expression()
 

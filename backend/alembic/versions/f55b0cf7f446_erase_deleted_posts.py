@@ -18,7 +18,6 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-# A row is a post, or what is left of one; nothing in between.
 _LIVE_OR_ERASED = (
     "(deleted_at IS NULL AND author_id IS NOT NULL AND content IS NOT NULL)"
     " OR "
@@ -29,7 +28,6 @@ _LIVE_OR_ERASED = (
 def upgrade() -> None:
     connection = op.get_bind()
 
-    # Repeated: removing one can leave the deleted post it answered without a reply.
     remove_unanswered = sa.text(
         "DELETE FROM posts AS post "
         "WHERE post.deleted_at IS NOT NULL "
@@ -61,7 +59,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # A tombstone's author and text are gone for good, so this refuses while one exists.
     tombstones = op.get_bind().scalar(
         sa.text(
             "SELECT count(*) FROM posts "

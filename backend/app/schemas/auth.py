@@ -21,7 +21,7 @@ from app.core import passwords
 from app.core.config import settings
 from app.core.security import PASSWORD_MAX_LENGTH
 
-# ASCII only: lowercasing gives one canonical form, and no two usernames look alike.
+# ASCII only, so lowercasing is canonical and no two names look alike.
 _USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_]{3,30}")
 
 
@@ -39,26 +39,22 @@ def _normalize_username(value: str) -> str:
 
 
 def _normalize_email(value: str) -> str:
-    # Stored lowercased and unique, which is only well defined for ASCII.
     if not value.isascii():
         raise ValueError("Email address must contain only ASCII characters.")
     return value.lower()
 
 
 def reject_nul(value: str) -> str:
-    # PostgreSQL can't store this character in text, nor compare with it.
+    # PostgreSQL text can't store NUL.
     if "\x00" in value:
         raise ValueError("Must not contain null characters.")
     return value
 
 
-# Needed by some scripts and emoji: allowed only between non-ASCII, non-spaces.
 _JOINERS = frozenset("\u200c\u200d")
-# Drawn as nothing whatever their category: Hangul fillers and blank Braille.
+# Render as blank whatever their Unicode category.
 _BLANK_CHARACTERS = frozenset("\u115f\u1160\u3164\uffa0\u2800")
-# Control, format (zero-width, direction overrides), separators, private, unassigned.
 _UNSEEN_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp", "Co", "Cs", "Cn"})
-# Letters, numbers, punctuation, symbols; marks and spaces alone may show as nothing.
 _VISIBLE_CATEGORIES = frozenset("LNPS")
 
 
@@ -74,7 +70,7 @@ def _joins(value: str, index: int) -> bool:
 
 
 def _check_display_name(value: str) -> str:
-    """A name must not look empty or reordered: nothing unseen, not only marks."""
+    """Refuses names that would look empty or reordered."""
     for index, character in enumerate(value):
         if character in _JOINERS:
             if _joins(value, index):
@@ -123,8 +119,7 @@ DisplayName = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
     AfterValidator(_check_display_name),
 ]
-# Taken exactly as typed, never trimmed. The account's own details are checked where
-# they are known: below for registration, in the service for a change or reset.
+# Taken exactly as typed, never trimmed.
 NewPassword = Annotated[
     SecretStr,
     Field(max_length=PASSWORD_MAX_LENGTH),
@@ -144,7 +139,7 @@ class RegisterRequest(BaseModel):
     def _not_made_from_the_account(
         cls, value: SecretStr, info: ValidationInfo
     ) -> SecretStr:
-        # Only what this request says: nothing about existing accounts is looked up.
+        # Only this request's data, so no existing account is looked up.
         if passwords.leans_on_account(
             value.get_secret_value(),
             username=info.data.get("username", ""),
@@ -156,7 +151,6 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    # A username or an email address.
     identifier: Annotated[
         str,
         StringConstraints(
@@ -167,7 +161,7 @@ class LoginRequest(BaseModel):
         ),
         AfterValidator(reject_nul),
     ]
-    # Not held to the current policy, which may be stricter than the account's password.
+    # Older passwords may not meet the current policy, so it isn't checked here.
     password: Annotated[SecretStr, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
 
 
@@ -188,36 +182,27 @@ class ResetPasswordRequest(BaseModel):
     new_password: NewPassword
 
 
-# Six digits or a recovery code; which of them is decided where it is checked.
 TwoFactorCode = Annotated[SecretStr, Field(min_length=1, max_length=32)]
 
 
 class ChangePasswordRequest(BaseModel):
-    # Checked against the account, not the policy for choosing one.
     current_password: Annotated[
         SecretStr, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
     ]
     new_password: NewPassword
-    # Needed when two-factor login is on; ignored when it's off.
     code: TwoFactorCode | None = None
 
 
 class DeleteAccountRequest(BaseModel):
-    """The password, and a code if it's on: the session says which account."""
-
-    # Checked against the account, not the policy for choosing one.
     password: Annotated[SecretStr, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
-    # Needed when two-factor login is on; ignored when it's off.
     code: TwoFactorCode | None = None
 
 
 class TwoFactorPasswordRequest(BaseModel):
-    # Checked against the account, not the policy for choosing one.
     password: Annotated[SecretStr, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
 
 
 class TwoFactorCodeRequest(BaseModel):
-    # Checked against the account, not the policy for choosing one.
     password: Annotated[SecretStr, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
     code: TwoFactorCode
 
@@ -228,8 +213,6 @@ class TwoFactorLoginRequest(BaseModel):
 
 
 class LoginChallengeResponse(BaseModel):
-    """The password was right; a code is needed, and no session exists yet."""
-
     challenge: str
     expires_at: datetime
 
@@ -240,13 +223,11 @@ class TwoFactorStartResponse(BaseModel):
 
 
 class RecoveryCodesResponse(BaseModel):
-    """Shown this once; only hashes are kept."""
-
     recovery_codes: list[str]
 
 
 class AccountResponse(BaseModel):
-    """Has private fields such as the email address: only for the account's owner."""
+    """Only for the account's owner, as it has private fields such as the email."""
 
     model_config = ConfigDict(from_attributes=True)
 

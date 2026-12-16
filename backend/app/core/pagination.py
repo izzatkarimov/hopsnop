@@ -1,5 +1,3 @@
-"""Keyset pagination; cursors aren't secret, so order only by what a page shows."""
-
 import base64
 import struct
 import uuid
@@ -12,19 +10,16 @@ from sqlalchemy import Select, tuple_
 from sqlalchemy.orm import Mapped, Session
 
 DEFAULT_PAGE_SIZE = 20
-# Caps what one request can make the server load.
 MAX_PAGE_SIZE = 50
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _MICROSECOND = timedelta(microseconds=1)
-# Microseconds since the epoch (PostgreSQL's precision), then the 16 id bytes.
 _LAYOUT = struct.Struct(">q16s")
-# 24 bytes are exactly 32 base64 characters, with no padding.
 _ENCODED_LENGTH = 32
 
 
 class InvalidCursorError(ValueError):
-    """The value is not a cursor produced by ``encode_cursor``."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -47,10 +42,9 @@ def decode_cursor(value: str) -> Cursor:
         microseconds, id_bytes = _LAYOUT.unpack(packed)
         created_at = _EPOCH + microseconds * _MICROSECOND
     except (ValueError, struct.error, OverflowError):
-        # Not base64, not the right size, or a time no datetime can hold.
         raise InvalidCursorError from None
     cursor = Cursor(created_at=created_at, id=uuid.UUID(bytes=id_bytes))
-    # The decoder also takes standard base64; re-encoding gives one cursor per position.
+    # The decoder also takes standard base64, so re-encoding keeps one cursor each.
     if encode_cursor(cursor) != value:
         raise InvalidCursorError
     return cursor
@@ -78,16 +72,14 @@ def paginate(
     after: Cursor | None = None,
     tiebreaker: str = "id",
 ) -> Page[_Row]:
-    """``tiebreaker`` must be a UUID unique among ``statement``'s rows."""
+    """tiebreaker must be a UUID unique among the statement's rows."""
     created_at, unique = model.created_at, getattr(model, tiebreaker)
     if after is not None:
-        # Row comparison: strictly after the cursor's row.
         statement = statement.where(
             tuple_(created_at, unique) < (after.created_at, after.id)
         )
     rows = db.scalars(
         statement.order_by(created_at.desc(), unique.desc())
-        # One extra row, only to learn whether a next page exists.
         .limit(limit + 1)
     ).all()
 

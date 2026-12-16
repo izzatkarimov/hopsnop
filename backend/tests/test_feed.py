@@ -46,7 +46,6 @@ EMPTY = {"items": [], "next_cursor": None}
 INVALID_CURSOR = {"detail": "Invalid cursor."}
 START = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 MINUTE = timedelta(minutes=1)
-# Well formed, but its time lies beyond the year 9999.
 IMPOSSIBLE_TIME_CURSOR = base64.urlsafe_b64encode(
     struct.pack(">q16s", 2**63 - 1, bytes(16))
 ).decode("ascii")
@@ -943,7 +942,6 @@ def test_forged_cursor_cannot_reach_a_hidden_post(
     just_after = encode_cursor(
         Cursor(created_at=hidden.created_at + timedelta(seconds=1), id=hidden.id)
     )
-    # The same instant, and an id that sorts after every other.
     exactly_at = encode_cursor(
         Cursor(created_at=hidden.created_at, id=uuid.UUID(int=2**128 - 1))
     )
@@ -1168,7 +1166,6 @@ def test_feed_takes_one_query_however_many_posts_and_authors_there_are(
     client: TestClient, session: Session, alice_account: User
 ) -> None:
     add_post(session, alice_account)
-    # Like a real request, which starts with nothing loaded.
     session.expunge_all()
     with recorded_selects() as with_one:
         assert len(feed(client, limit=50).json()["items"]) == 1

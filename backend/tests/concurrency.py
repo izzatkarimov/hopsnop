@@ -19,7 +19,6 @@ from app.models import Post, QueuedEmail, RateLimit, Story, User, UserSession
 from app.services.rate_limit import key_hash
 from helpers import PASSWORD_HASH, log_in
 
-# Long enough for anything here; every wait ends as soon as its condition holds.
 TIMEOUT = 15
 
 LOGIN_SCOPES = ("login:identifier+address", "login:address", "login:identifier")
@@ -46,8 +45,6 @@ _Result = TypeVar("_Result")
 
 
 class Account:
-    """A committed account; its requests use addresses no other test uses."""
-
     def __init__(self, *, verified: bool = True) -> None:
         self.name = f"race_{uuid.uuid4().hex[:12]}"
         self.email = f"{self.name}@example.com"
@@ -71,7 +68,6 @@ class Account:
         return address
 
     def client(self, number: int = 0) -> TestClient:
-        """Every request gets its own database session, as in real use."""
         return TestClient(
             app, base_url="https://testserver", client=(self.address(number), 50000)
         )
@@ -121,7 +117,6 @@ class Account:
 
 
 def remove_accounts(accounts: Iterable[Account]) -> None:
-    """Posts first, replies before parents: the database keeps answered posts."""
     accounts = list(accounts)
     if not accounts:
         return
@@ -130,7 +125,6 @@ def remove_accounts(accounts: Iterable[Account]) -> None:
     reply = aliased(Post)
     with SessionLocal() as db:
         db.execute(delete(RateLimit).where(RateLimit.key_hash.in_(keys)))
-        # All of them: a blanked row has no key to find it by, and only this test runs.
         db.execute(delete(QueuedEmail))
         db.execute(delete(Story).where(Story.author_id.in_(ids)))
         while db.execute(
@@ -145,8 +139,6 @@ def remove_accounts(accounts: Iterable[Account]) -> None:
 
 
 class Gate:
-    """Once closed, the next call does its work and then waits here until opened."""
-
     def __init__(self) -> None:
         self._closed = False
         self._lock = threading.Lock()
@@ -213,7 +205,6 @@ def until_waiting(count: int) -> None:
 def one_after_the_other(
     first: Callable[[], Response], second: Callable[[], Response], gate: Gate
 ) -> tuple[Response, Response, bool]:
-    """``first`` holds at the gate while ``second`` runs as far as it can."""
     with ThreadPoolExecutor(2) as pool:
         gate.close()
         earlier = pool.submit(first)

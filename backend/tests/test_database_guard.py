@@ -66,7 +66,6 @@ def test_password_in_a_parsed_url_is_not_in_the_refusal() -> None:
 
 
 def test_run_against_a_database_not_named_for_tests_is_refused_unconnected() -> None:
-    # Nothing listens on port 1: a connection attempt would end the run differently.
     environment = {
         **os.environ,
         "DATABASE_URL": f"postgresql+psycopg://hopsnop:{PASSWORD}@localhost:1/hopsnop",

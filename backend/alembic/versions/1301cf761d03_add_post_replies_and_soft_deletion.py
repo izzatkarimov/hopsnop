@@ -22,7 +22,6 @@ def upgrade() -> None:
     op.add_column('posts', sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True))
     op.create_index('ix_posts_parent_post_id_created_at', 'posts', ['parent_post_id', 'created_at'], unique=False, postgresql_where='parent_post_id IS NOT NULL')
     op.create_foreign_key(op.f('fk_posts_parent_post_id_posts'), 'posts', 'posts', ['parent_post_id'], ['id'], ondelete='RESTRICT')
-    # Added by hand: autogenerate doesn't detect check constraints.
     op.create_check_constraint(op.f('ck_posts_no_self_reply'), 'posts', 'parent_post_id != id')
 
 

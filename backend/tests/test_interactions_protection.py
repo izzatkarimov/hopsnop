@@ -244,7 +244,6 @@ def test_hidden_post_takes_the_same_statements_as_one_that_does_not_exist(
     for post_id in targets:
         with recorded_statements() as statements:
             assert change(bob_client, method, kind, post_id).status_code == 404
-        # Savepoints belong to the test's transaction, not to the request.
         recorded.append([s for s in statements if "SAVEPOINT" not in s])
 
     assert recorded[0] == recorded[1] == recorded[2]
@@ -673,7 +672,6 @@ def test_unexpected_error_reveals_nothing_and_leaves_nothing_behind(
     made_by = posts_service._made_by
 
     def fail_once_the_change_is_made(model, post_id, viewer):
-        # By id, as after the write; not a query's posts, as while looking the post up.
         if isinstance(post_id, uuid.UUID):
             raise RuntimeError("connection to postgresql://hopsnop:hopsnop@db failed")
         return made_by(model, post_id, viewer)

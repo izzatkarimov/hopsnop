@@ -1,5 +1,3 @@
-"""Fields are listed in full, so a new model column is never exposed by accident."""
-
 import uuid
 from datetime import datetime
 from typing import Annotated
@@ -17,7 +15,7 @@ CAPTION_MAX_LENGTH = 150
 
 
 def _reject_nul(value: str) -> str:
-    # PostgreSQL can't store this character in text.
+    # PostgreSQL text can't store NUL.
     if "\x00" in value:
         raise ValueError("Must not contain null characters.")
     return value
@@ -27,7 +25,6 @@ def _empty_to_none(value: str | None) -> str | None:
     return value or None
 
 
-# Too long is rejected, never cut.
 Caption = Annotated[
     Annotated[
         str,
@@ -39,9 +36,6 @@ Caption = Annotated[
 ]
 
 
-# A publish request is a multipart form, declared in ``app.api.stories``.
-
-
 class StoryAuthorResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -51,8 +45,6 @@ class StoryAuthorResponse(BaseModel):
 
 
 class StoryResponse(BaseModel):
-    """An expired or deleted story is not returned at all."""
-
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -64,9 +56,7 @@ class StoryResponse(BaseModel):
     caption: str | None
     created_at: datetime
     expires_at: datetime
-    # Always false for its author, whose own views aren't counted.
     viewed_by_me: bool
-    # Author only; null for everyone else. Who viewed it is told to nobody.
     view_count: int | None
 
 
@@ -75,8 +65,6 @@ class StoryViewResponse(BaseModel):
 
 
 class StoryPageResponse(BaseModel):
-    """Newest first."""
-
     items: list[StoryResponse]
     next_cursor: str | None = Field(
         description=(

@@ -1,5 +1,3 @@
-"""Database-held keyed counters; ``count``, ``uncount_all``, ``forget`` commit."""
-
 import hashlib
 import hmac
 import math
@@ -26,7 +24,6 @@ class RateLimitedError(Exception):
 
 @dataclass(frozen=True)
 class Limit:
-    # Part of the key, so an address is counted separately per limit; e.g. "login:ip".
     scope: str
     subject: str
     maximum: int
@@ -50,12 +47,11 @@ class Reservation:
 
 
 def count(db: Session, limit: Limit) -> Reservation:
-    """Commits the session; a refused request takes nothing."""
+    """Commits the session."""
     now = _now()
     window = settings.rate_limit_window
     key = key_hash(limit.scope, limit.subject)
     window_is_over = RateLimit.window_start <= now - window
-    # No row returned: the window is still running and every place is taken.
     window_start = db.scalar(
         insert(RateLimit)
         .values(key_hash=key, window_start=now, count=1)
@@ -75,7 +71,6 @@ def count(db: Session, limit: Limit) -> Reservation:
         db.commit()
         return Reservation(limit, window_start)
 
-    # Only to say when to come back; still locked, so this is the window found full.
     full_since = db.scalar(
         select(RateLimit.window_start).where(RateLimit.key_hash == key)
     )
@@ -89,7 +84,6 @@ def count(db: Session, limit: Limit) -> Reservation:
 
 
 def is_full(db: Session, limit: Limit) -> bool:
-    """Whether every place of a running window is taken; takes none, commits nothing."""
     counted = db.scalar(
         select(RateLimit.count).where(
             RateLimit.key_hash == key_hash(limit.scope, limit.subject),
@@ -100,7 +94,6 @@ def is_full(db: Session, limit: Limit) -> bool:
 
 
 def count_all(db: Session, limits: Sequence[Limit]) -> list[Reservation]:
-    """All or none; a request the narrowest limit refuses never reaches wider ones."""
     taken: list[Reservation] = []
     try:
         for limit in limits:
@@ -112,7 +105,7 @@ def count_all(db: Session, limits: Sequence[Limit]) -> list[Reservation]:
 
 
 def uncount_all(db: Session, reservations: Sequence[Reservation]) -> None:
-    """Commits. Gives back only in the same window; a newer one's counts aren't ours."""
+    """Commits, and gives back only within the same window."""
     for reservation in reservations:
         limit = reservation.limit
         db.execute(
@@ -128,7 +121,7 @@ def uncount_all(db: Session, reservations: Sequence[Reservation]) -> None:
 
 
 def forget(db: Session, limits: Sequence[Limit]) -> None:
-    """Commits. For a removed account: the name's next owner inherits no failures."""
+    """Commits the session."""
     keys = [key_hash(limit.scope, limit.subject) for limit in limits]
     if keys:
         db.execute(delete(RateLimit).where(RateLimit.key_hash.in_(keys)))

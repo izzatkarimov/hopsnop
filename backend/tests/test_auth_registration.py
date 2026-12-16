@@ -78,7 +78,6 @@ def first_answering(real: Callable, first: object) -> Callable:
 
 @pytest.fixture
 def race_lost(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The checks before the insert find nothing; only a constraint notices."""
     for function, nothing in (("_username_is_taken", False), ("_address_holder", None)):
         real = getattr(auth_service, function)
         monkeypatch.setattr(auth_service, function, first_answering(real, nothing))
@@ -89,7 +88,6 @@ def recorded_statements() -> Iterator[list[str]]:
     statements: list[str] = []
 
     def record(conn, cursor, statement, parameters, context, executemany) -> None:
-        # Savepoints belong to the test's transaction, not to the request.
         if "SAVEPOINT" not in statement:
             statements.append(" ".join(statement.split()))
 
@@ -316,7 +314,6 @@ def test_unverified_holder_gets_the_notice_and_keeps_the_link_it_has(
 ) -> None:
     client.post("/auth/register", json=registration())
     first_link = token_from(outbox.verification[0][1])
-    # So that only the design keeps a new link from replacing it, not the cooldown.
     let_cooldown_pass(session)
 
     client.post("/auth/register", json=TAKEN_EMAIL)
@@ -432,10 +429,8 @@ def test_new_account_and_taken_email_read_the_same_and_write_about_the_same(
     def writes(statements: list[str]) -> list[str]:
         return [s for s in statements if not s.startswith("SELECT")]
 
-    # The username, the holder, the email lock, the caps' counts.
     assert len(reads(taken)) == 4
     assert reads(new_account) == reads(taken)
-    # Taken: per-IP counter, notice's, place. New: that counter, account, place, links.
     assert len(writes(taken)) == 3
     assert len(writes(new_account)) == 5
 

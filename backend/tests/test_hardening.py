@@ -34,14 +34,10 @@ LEGITIMATE_NAMES = [
     "محمد",
     "דוד",
     "अनुष्का",
-    # Written with a zero-width non-joiner, as Persian requires.
     "علی\u200cرضا",
-    # Decomposed: a letter followed by a combining accent.
     "Zoe\u0308",
     "Alice 🌱",
-    # One emoji made of three, held together by zero-width joiners.
     "Fam 👨\u200d👩\u200d👧",
-    # A symbol with the selector that makes it an emoji.
     "I ❤\ufe0f cats",
     "❤\ufe0f",
     "🌱",
@@ -75,7 +71,6 @@ REFUSED_NAMES = {
     "C1 control": "Ali\x85ce",
     "line separator": "Alice\u2028Admin",
     "paragraph separator": "Alice\u2029Admin",
-    # Marks with no character before them; the first two show as nothing at all.
     "only a variation selector": "\ufe0f",
     "only a combining grapheme joiner": "\u034f",
     "only variation selectors": "\ufe0f\ufe0e\ufe0f",
@@ -105,7 +100,6 @@ def development_app(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         yield client
 
 
-# Base64url of 32 bytes.
 PRODUCTION_TWO_FACTOR_KEY = "cHJvZHVjdGlvbi10d28tZmFjdG9yLWtleS1vZi0zMmI"
 
 
@@ -126,7 +120,6 @@ def production(monkeypatch: pytest.MonkeyPatch, **values: object) -> Settings:
         "email_from": "Hopsnop <no-reply@hopsnop.example>",
         **values,
     }
-    # None stands for "not configured at all".
     return make_settings(
         monkeypatch, **{k: v for k, v in values.items() if v is not None}
     )
@@ -403,7 +396,6 @@ def test_body_without_a_declared_length_is_measured_as_it_arrives(
             sent += size
             yield b"x" * size
 
-    # A generator makes the client send chunks and no Content-Length.
     too_big = client.post("/auth/login", content=chunks(limit + 1))
     fits = client.post("/auth/login", content=chunks(limit))
 
@@ -456,7 +448,7 @@ def test_small_declared_length_beside_chunked_encoding_does_not_get_around_the_l
         for start in range(0, len(body), 8192):
             yield body[start : start + 8192]
 
-    # h11 reads the chunks when given both headers; the declared length says nothing.
+    # Given both headers, h11 reads the chunks and ignores the declared length.
     response = client.post(
         "/auth/login",
         content=chunks(),
@@ -573,7 +565,6 @@ def test_declared_length_that_is_not_a_number_does_not_get_around_the_limit(
 def test_largest_legitimate_requests_are_far_below_the_limit(
     alice_client: TestClient,
 ) -> None:
-    # The longest value of each field, in the costliest characters: 4 bytes, 12 escaped.
     astral = "\U0001f331"
 
     def escaped(payload: dict) -> bytes:

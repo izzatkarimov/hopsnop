@@ -4,16 +4,14 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 
 
-# Named because the locks rely on it: after waiting, a statement sees what the holder
-# committed. A stricter level would decide on stale data.
+# The locks rely on a statement seeing the holder's commit after waiting.
 ISOLATION_LEVEL = "READ COMMITTED"
 
-# Otherwise timestamps come back in the server's zone and arithmetic breaks across DST.
+# Otherwise timestamps use the server's zone and break across DST.
 TIME_ZONE = "UTC"
 
 
 def create_application_engine(url: str, **kwargs: object) -> Engine:
-    """A function so it can be tried against a differently configured server."""
     created = create_engine(
         url,
         isolation_level=ISOLATION_LEVEL,

@@ -1,5 +1,3 @@
-"""The client supplies only picture, caption and story id; access is per query."""
-
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -15,7 +13,6 @@ from app.services.auth import hold_account
 from app.services.users import ACCOUNT_IS_SHOWN, is_followed_by
 
 STORY_LIFETIME_HOURS = 24
-# Stored with the story when created, and never moved.
 STORY_LIFETIME = timedelta(hours=STORY_LIFETIME_HOURS)
 MEDIA_TYPE = "image"
 
@@ -39,11 +36,10 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-# Who may see which stories is decided here, through ``_shown_to``, and nowhere else.
+# Who may see which stories is decided here, in _shown_to, and nowhere else.
 
 
 def _shown_to(viewer: User, now: datetime) -> tuple[ColumnElement[bool], ...]:
-    """Ends at ``expires_at`` itself: created 12:00, shown until 11:59:59 next day."""
     return (
         Story.expires_at > now,
         *ACCOUNT_IS_SHOWN,
@@ -112,7 +108,6 @@ def create_story(
     upload: bytes,
     caption: str | None = None,
 ) -> Story:
-    """Made before locking; if the row doesn't commit, the file is removed again."""
     picture = images.make_picture(upload, "story")
     store = image_store()
     media_id = uuid.uuid4()
@@ -131,7 +126,6 @@ def create_story(
             expires_at=now + STORY_LIFETIME,
         )
         db.add(story)
-        # Assigns the id, needed to read the story back.
         db.flush()
         story_id = story.id
         db.commit()
@@ -143,8 +137,6 @@ def create_story(
 
 
 def delete_story(db: Session, user: User, story_id: uuid.UUID) -> None:
-    """An unseen story, expired ones included, is not found rather than forbidden."""
-    # Locked until commit, so of two deletes the second waits and then finds none.
     author_id = db.scalar(
         select(Story.author_id)
         .join(Story.author)
@@ -159,12 +151,10 @@ def delete_story(db: Session, user: User, story_id: uuid.UUID) -> None:
         delete(Story).where(Story.id == story_id).returning(Story.media_id)
     )
     db.commit()
-    # Now that no row names it.
     image_store().delete([media_id])
 
 
 def read_media(db: Session, story_id: uuid.UUID, viewer: User) -> tuple[uuid.UUID, bytes]:
-    """FOR KEY SHARE while reading, so a deletion can't pull the file from under it."""
     media_id = db.scalar(
         select(Story.media_id)
         .join(Story.author)
@@ -179,7 +169,6 @@ def read_media(db: Session, story_id: uuid.UUID, viewer: User) -> tuple[uuid.UUI
 
 
 def _referred_to(db: Session, viewer: User, story_id: uuid.UUID) -> uuid.UUID:
-    """FOR KEY SHARE until the view is written: a deletion gives not found."""
     author_id = db.scalar(
         select(Story.author_id)
         .join(Story.author)
@@ -192,20 +181,17 @@ def _referred_to(db: Session, viewer: User, story_id: uuid.UUID) -> uuid.UUID:
 
 
 def record_view(db: Session, viewer: User, story_id: uuid.UUID) -> bool:
-    """Idempotent; an author's own look isn't a view, and returns False."""
-    # Own account first, then the story: the order an account's removal takes them.
+    # Own account first, then the story, the order an account's removal takes them.
     hold_account(db, viewer)
     author_id = _referred_to(db, viewer, story_id)
 
     if author_id != viewer.id:
-        # The primary key rules out a second row, so racing inserts can't both land.
         db.execute(
             insert(StoryView)
             .values(story_id=story_id, viewer_id=viewer.id)
             .on_conflict_do_nothing()
         )
 
-    # Read after the change, in its transaction.
     viewed = db.scalar(
         select(
             exists().where(

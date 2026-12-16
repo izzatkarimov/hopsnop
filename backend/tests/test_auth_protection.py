@@ -108,7 +108,7 @@ def test_cross_site_login_is_rejected(
     "origin",
     [
         "null",
-        "http://testserver",  # this host, but not over HTTPS
+        "http://testserver",
         "https://testserver.evil.example",
         "https://testserver:8443",
         f"{settings.frontend_origin}.evil.example",
@@ -384,7 +384,6 @@ def test_raw_tokens_and_passwords_do_not_appear_in_logs(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    # The production sender, not the outbox, with Resend failing.
     attempts: list[httpx.Request] = []
 
     def unavailable(request: httpx.Request) -> httpx.Response:

@@ -13,7 +13,6 @@ from app.schemas.post import (
 )
 from app.services import posts as posts_service
 
-# Answers depend on the caller and can change at any moment; nothing may keep them.
 router = APIRouter(prefix="/posts", tags=["posts"], dependencies=[Depends(no_store)])
 
 
@@ -23,7 +22,6 @@ def create_post(
     user: VerifiedUser,
     db: DbSession,
 ) -> PostResponse:
-    """A reply if `parent_post_id` is given; the author is always the signed-in user."""
     post = posts_service.create_post(
         db,
         user,
@@ -35,7 +33,6 @@ def create_post(
 
 @router.get("/{post_id}", response_model=PostResponse)
 def get_post(post_id: uuid.UUID, viewer: OptionalUser, db: DbSession) -> PostResponse:
-    """No authentication needed; 404 if deleted or its author's account isn't shown."""
     return PostResponse.model_validate(posts_service.get_post(db, post_id, viewer))
 
 
@@ -46,7 +43,6 @@ def list_replies(
     page: Pagination,
     db: DbSession,
 ) -> PostPageResponse:
-    """Direct replies, newest first. No authentication; 404 if the post isn't shown."""
     posts = posts_service.list_replies(
         db,
         post_id,
@@ -74,20 +70,17 @@ def update_post(
 
 @router.delete("/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_post(post_id: uuid.UUID, user: VerifiedUser, db: DbSession) -> None:
-    """Only the caller's own post."""
     posts_service.delete_post(db, user, post_id)
 
 
 @router.post("/{post_id}/like", response_model=LikeResponse)
 def like_post(post_id: uuid.UUID, user: VerifiedUser, db: DbSession) -> LikeResponse:
-    """Only for a post the caller can see; any other is not found."""
     state = posts_service.set_like(db, user, post_id, liked=True)
     return LikeResponse(liked=state.active, like_count=state.count)
 
 
 @router.delete("/{post_id}/like", response_model=LikeResponse)
 def unlike_post(post_id: uuid.UUID, user: VerifiedUser, db: DbSession) -> LikeResponse:
-    """Only for a post the caller can see; any other is not found."""
     state = posts_service.set_like(db, user, post_id, liked=False)
     return LikeResponse(liked=state.active, like_count=state.count)
 
@@ -96,7 +89,6 @@ def unlike_post(post_id: uuid.UUID, user: VerifiedUser, db: DbSession) -> LikeRe
 def repost_post(
     post_id: uuid.UUID, user: VerifiedUser, db: DbSession
 ) -> RepostResponse:
-    """Only for a post the caller can see; any other is not found."""
     state = posts_service.set_repost(db, user, post_id, reposted=True)
     return RepostResponse(reposted=state.active, repost_count=state.count)
 
@@ -105,6 +97,5 @@ def repost_post(
 def unrepost_post(
     post_id: uuid.UUID, user: VerifiedUser, db: DbSession
 ) -> RepostResponse:
-    """Only for a post the caller can see; any other is not found."""
     state = posts_service.set_repost(db, user, post_id, reposted=False)
     return RepostResponse(reposted=state.active, repost_count=state.count)

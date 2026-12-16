@@ -1,5 +1,3 @@
-"""Every writer commits once, at the end; raw tokens are never stored or logged."""
-
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -54,12 +52,12 @@ class InvalidPasswordResetTokenError(AuthError):
 
 
 class WrongCurrentPasswordError(AuthError):
-    # Not a 401: the session is fine, and a client mustn't take this as a logout.
+    # A 401 would make the client log out, and the session is still fine.
     detail = "Current password is incorrect."
 
 
 class InvalidCodeError(AuthError):
-    # Not a 401: a session or a live challenge is still fine.
+    # A 401 would make the client log out, and the session is still fine.
     detail = "Invalid code."
 
 
@@ -87,16 +85,12 @@ class NoPendingTwoFactorError(AuthError):
 
 
 class PasswordTooEasyError(Exception):
-    """Answered as the schema answers a refused password: a 422 on that field."""
-
     def __init__(self, field: str) -> None:
         super().__init__(passwords.TOO_EASY_TO_GUESS)
         self.field = field
 
 
 class AccountNoLongerExistsError(AuthError):
-    """Answered as a request without a session, which is what it has become."""
-
     status_code = 401
     detail = "Not authenticated."
 
@@ -113,8 +107,6 @@ class AddressHolder:
 
 @dataclass(frozen=True)
 class Registration:
-    """A new account's raw link token; or who holds the address, if anyone does."""
-
     raw_token: str | None = None
     holder: AddressHolder | None = None
 
@@ -128,11 +120,11 @@ def register_user(
     display_name: str,
     client: str,
 ) -> Registration:
-    """A taken address creates nothing; the caller must respond identically."""
+    """A taken address creates nothing, so the caller must respond identically."""
     if _username_is_taken(db, username):
         raise UsernameTakenError
     holder = _address_holder(db, email)
-    # Either way: this is most of the response's time, which mustn't tell the two apart.
+    # Hashed either way, so timing can't tell a taken address apart.
     password_hash = hash_password(password)
     if holder is not None:
         return Registration(holder=holder)
@@ -147,21 +139,17 @@ def register_user(
     try:
         db.flush()
     except IntegrityError as exc:
-        # Lost a race for the name or email; the unique constraints are the guarantee.
         db.rollback()
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
         if constraint == "uq_users_username":
             raise UsernameTakenError from None
         if constraint == "uq_users_email":
-            # Postgres names one constraint; a username that collided too still decides.
             if _username_is_taken(db, username):
                 raise UsernameTakenError from None
             return Registration(holder=_address_holder(db, email))
         raise
 
-    # After the insert, which can wait on another's: the caps' lock isn't held for that.
     if not _place_taken(db, email, client):
-        # The account stands; a link can be asked for once places free up.
         return Registration()
     raw_token = _issue_token(
         db,
@@ -174,23 +162,20 @@ def register_user(
 
 
 def _place_taken(db: Session, email: str, client: str) -> bool:
-    """Before any token: issuing withdraws the link in the mailbox. A skip commits."""
     if email_caps.take_place(db, email=email, client=client):
         return True
-    # Else the caps' lock would be held until the response has gone out.
     db.commit()
     return False
 
 
 def take_place_for_notice(db: Session, *, email: str, client: str | None) -> bool:
-    """Commits either way, which gives the caps' lock back."""
     taken = email_caps.take_place(db, email=email, client=client)
     db.commit()
     return taken
 
 
 def take_place_for_security_notice(db: Session, *, email: str) -> bool:
-    """Under the total only: else filling one client's cap would hide the notice."""
+    """Under the total only, or filling one client's cap would hide the notice."""
     return take_place_for_notice(db, email=email, client=None)
 
 
@@ -199,7 +184,7 @@ def _username_is_taken(db: Session, username: str) -> bool:
 
 
 def _address_holder(db: Session, email: str) -> AddressHolder | None:
-    # Plain values: the caller's counting commits, which would expire a loaded User.
+    # Plain values, because the caller's counting commits and would expire a User.
     row = db.execute(
         select(User.id, User.is_active).where(User.email == email)
     ).one_or_none()
@@ -219,11 +204,10 @@ def log_in(
     password: str,
     replaced_token: str | None = None,
 ) -> tuple[UserSession, str] | LoginChallengeIssued:
-    """``replaced_token`` is the browser's session, ended as its cookie is replaced."""
     column = User.email if "@" in identifier else User.username
     user = db.scalar(select(User).where(column == identifier))
 
-    # Indistinguishable to the client; a dummy hash keeps timing from revealing it.
+    # The dummy hash makes an unknown user take as long as a wrong password.
     password_ok = verify_password(
         password,
         user.password_hash if user is not None else DUMMY_PASSWORD_HASH,
@@ -235,8 +219,7 @@ def log_in(
     if user.email_verified_at is None:
         raise EmailNotVerifiedError
 
-    # The slow check ran on an older read: re-read the hash under lock, so a password
-    # just changed or reset opens no session. The session is created under that lock.
+    # Re-read the hash under lock, so a just-changed password opens no session.
     verified_hash = user.password_hash
     account = _lock_account(db, user.id)
     if account is None or account.password_hash != verified_hash:
@@ -244,9 +227,8 @@ def log_in(
 
     now = _now()
     if password_needs_rehash(user.password_hash):
-        # The one moment the plaintext is available to upgrade the hash.
         user.password_hash = hash_password(password)
-    # Under the lock: a login past its password check can't outrun turning this on.
+    # Under the lock, so a login can't outrun turning this on.
     if two_factor.is_on(two_factor.credential_of(db, user.id)):
         raw_challenge, expires_at = two_factor.issue_challenge(db, user.id, now)
         db.commit()
@@ -257,11 +239,10 @@ def log_in(
 def _start_session(
     db: Session, user: User, replaced_token: str | None, now: datetime
 ) -> tuple[UserSession, str]:
-    """Commits; the caller holds the account's row."""
     if replaced_token:
         _revoke_session_by_token(db, replaced_token, now)
 
-    # Always fresh: a client-supplied value is never adopted as a session token.
+    # Always a fresh token, never a value the client supplied.
     raw_token = generate_token()
     session = UserSession(
         user=user,
@@ -295,7 +276,6 @@ def complete_login(
     code: str,
     replaced_token: str | None = None,
 ) -> CompletedLogin:
-    """Account, then challenge, under lock: of two at once, one finds it gone."""
     now = _now()
     account = _lock_account(db, user_id)
     challenge = two_factor.live_challenge(db, user_id, raw_challenge, now)
@@ -315,7 +295,7 @@ def complete_login(
             challenge.failed_attempts += 1
             if challenge.failed_attempts >= settings.login_challenge_attempts:
                 db.delete(challenge)
-            # Before the error: a rollback would hand the attempt back.
+            # Committed before the error, or the rollback would hand the attempt back.
             db.commit()
             raise InvalidCodeError
 
@@ -328,7 +308,6 @@ def complete_login(
 def start_two_factor(
     db: Session, current: UserSession, *, password: str
 ) -> tuple[str, str]:
-    """Returns the base32 secret and the otpauth URI; kept pending until confirmed."""
     account = confirm_password(db, current, password=password)
     credential = two_factor.credential_of(db, account.id)
     if two_factor.is_on(credential):
@@ -346,7 +325,6 @@ def start_two_factor(
 def confirm_two_factor(
     db: Session, current: UserSession, *, password: str, code: str
 ) -> tuple[str, list[str]]:
-    """Returns the address to tell and the recovery codes, shown this once."""
     account = confirm_password(db, current, password=password)
     now = _now()
     credential = two_factor.credential_of(db, account.id)
@@ -354,7 +332,6 @@ def confirm_two_factor(
         raise TwoFactorAlreadyOnError
     if not two_factor.is_pending(credential, now):
         raise NoPendingTwoFactorError
-    # Notes the step too, so this code can't be used again to log in.
     if not two_factor.accept_totp(credential, code, now):
         raise InvalidCodeError
     credential.enabled_at = now
@@ -369,7 +346,6 @@ def confirm_two_factor(
 def replace_recovery_codes(
     db: Session, current: UserSession, *, password: str, code: str
 ) -> list[str]:
-    """Needs the app, not a recovery code: without it, turn this off and on again."""
     account = confirm_password(db, current, password=password)
     now = _now()
     credential = two_factor.credential_of(db, account.id)
@@ -386,7 +362,6 @@ def replace_recovery_codes(
 def disable_two_factor(
     db: Session, current: UserSession, *, password: str, code: str
 ) -> str:
-    """Returns the address to tell; a TOTP or a recovery code will do."""
     account = confirm_password(db, current, password=password)
     now = _now()
     credential = two_factor.credential_of(db, account.id)
@@ -407,7 +382,6 @@ def disable_two_factor(
 def _second_factor(
     db: Session, user_id: uuid.UUID, code: str | None, now: datetime
 ) -> bool:
-    """Under the account's lock; with it on, a code too. True if a recovery code was spent."""
     credential = two_factor.credential_of(db, user_id)
     if not two_factor.is_on(credential):
         return False
@@ -435,7 +409,6 @@ def _end_other_sessions(
 
 
 def authenticate_session(db: Session, raw_token: str) -> UserSession | None:
-    """The single place that decides whether a session is valid."""
     now = _now()
     session = db.scalar(
         select(UserSession)
@@ -451,7 +424,6 @@ def authenticate_session(db: Session, raw_token: str) -> UserSession | None:
     if session is None:
         return None
 
-    # Can lag by up to the interval; in exchange most requests don't write.
     if now - session.last_used_at >= settings.session_last_used_interval:
         session.last_used_at = now
         db.commit()
@@ -499,7 +471,7 @@ def revoke_other_sessions(db: Session, current: UserSession) -> int:
 
 
 def _active_sessions_of(user_id: uuid.UUID, now: datetime) -> tuple:
-    # The user_id scope is the authorization: this can't reach other users' sessions.
+    # The user_id scope is the authorization, so no other user's sessions match.
     return (
         UserSession.user_id == user_id,
         UserSession.revoked_at.is_(None),
@@ -529,7 +501,7 @@ def verify_email(db: Session, raw_token: str) -> None:
 
 
 def request_email_verification(db: Session, email: str, *, client: str) -> str | None:
-    """None if there's nothing to send; the caller must respond identically."""
+    """Returns None when there's nothing to send, which the caller must not reveal."""
     user = db.scalar(_for_issuing_a_token(email))
     if user is None or not user.is_active or user.email_verified_at is not None:
         return None
@@ -548,7 +520,7 @@ def request_email_verification(db: Session, email: str, *, client: str) -> str |
 
 
 def request_password_reset(db: Session, email: str, *, client: str) -> str | None:
-    """None if there's nothing to send; the caller must respond identically."""
+    """Returns None when there's nothing to send, which the caller must not reveal."""
     user = db.scalar(_for_issuing_a_token(email))
     if user is None or not user.is_active:
         return None
@@ -567,7 +539,6 @@ def request_password_reset(db: Session, email: str, *, client: str) -> str | Non
 
 
 def check_new_password(user: User, password: str, *, field: str) -> None:
-    """The schema can't see the account; this refuses one made from its details."""
     if passwords.leans_on_account(
         password,
         username=user.username,
@@ -578,20 +549,16 @@ def check_new_password(user: User, password: str, *, field: str) -> None:
 
 
 def reset_password(db: Session, raw_token: str, new_password: str) -> uuid.UUID:
-    """Returns the account's id. Two-factor login stays on; open challenges end."""
     now = _now()
-    # Account locked from here (``_usable_token``), so no login can slip a session in.
     token = _usable_token(db, PasswordResetToken, raw_token, now)
     if token is None:
         raise InvalidPasswordResetTokenError
-    # Before anything is written: the rollback leaves the link usable.
+    # Before anything is written, so the rollback leaves the link usable.
     check_new_password(token.user, new_password, field="new_password")
     token.used_at = now
     token.user.password_hash = hash_password(new_password)
     user_id = token.user_id
-    # Won with the old password.
     two_factor.remove_challenges(db, user_id)
-    # After a reset the only way in is the new password.
     db.execute(
         update(UserSession)
         .where(
@@ -619,13 +586,11 @@ def change_password(
     new_password: str,
     code: str | None = None,
 ) -> ChangedPassword:
-    """Gives the session a new token; other sessions and pending reset links end."""
     user = account_of(current)
     verified_hash = _check_current_password(user, current_password)
-    # Hashed before locking, so the lock isn't held for as long as hashing takes.
+    # Hashed before locking, so the lock isn't held while hashing.
     new_hash = hash_password(new_password)
 
-    # Locked from here: no login, change or reset until this commits.
     _lock_account_if_unchanged(db, user, verified_hash)
 
     now = _now()
@@ -647,7 +612,6 @@ def change_password(
             PasswordResetToken.used_at.is_(None),
         )
     )
-    # Won with the old password.
     two_factor.remove_challenges(db, user.id)
     email = user.email
     db.commit()
@@ -657,7 +621,6 @@ def change_password(
 def delete_account(
     db: Session, current: UserSession, *, password: str, code: str | None = None
 ) -> None:
-    """At once and for good; the row is locked exclusively until the commit."""
     user = account_of(current)
     verified_hash = _check_current_password(user, password)
     _lock_account_if_unchanged(db, user, verified_hash, exclusive=True)
@@ -667,7 +630,6 @@ def delete_account(
     pictures = erasure.erase_account(db, user.id, now)
     email_caps.forget_address(db, email)
     db.commit()
-    # Now that no row names them.
     image_store().delete(pictures)
 
 
@@ -680,7 +642,6 @@ def _issue_token(
     user: User,
     lifetime: timedelta,
 ) -> str:
-    """Deletes the user's unused token of this kind, so only the latest link works."""
     now = _now()
     db.execute(delete(model).where(model.user_id == user.id, model.used_at.is_(None)))
     raw_token = generate_token()
@@ -697,7 +658,6 @@ def _issue_token(
 
 
 def account_of(session: UserSession) -> User:
-    """Either row may be gone by now: another request can remove the account."""
     try:
         user = session.user
     except ObjectDeletedError:
@@ -708,7 +668,6 @@ def account_of(session: UserSession) -> User:
 
 
 def confirm_password(db: Session, current: UserSession, *, password: str) -> User:
-    """Re-proves the password; the account can't change or go until the commit."""
     user = account_of(current)
     verified_hash = _check_current_password(user, password)
     return _lock_account_if_unchanged(db, user, verified_hash)
@@ -717,13 +676,11 @@ def confirm_password(db: Session, current: UserSession, *, password: str) -> Use
 def confirm_password_and_code(
     db: Session, current: UserSession, *, password: str, code: str | None
 ) -> tuple[User, bool]:
-    """As ``confirm_password``, plus a code if it's on; True if a recovery code was spent."""
     account = confirm_password(db, current, password=password)
     return account, _second_factor(db, account.id, code, _now())
 
 
 def _check_current_password(user: User, password: str) -> str:
-    """Returns the matched hash, for ``_lock_account_if_unchanged``; takes no lock."""
     verified_hash = user.password_hash
     if not verify_password(password, verified_hash):
         raise WrongCurrentPasswordError
@@ -737,7 +694,6 @@ def _lock_account_if_unchanged(
     *,
     exclusive: bool = False,
 ) -> User:
-    """Re-reads the hash under lock: a changed, reset or removed account is refused."""
     account = _lock_account(db, user.id, exclusive=exclusive)
     if account is None:
         raise AccountNoLongerExistsError
@@ -749,7 +705,6 @@ def _lock_account_if_unchanged(
 def _lock_account(
     db: Session, user_id: uuid.UUID, *, exclusive: bool = False
 ) -> User | None:
-    """Re-reads under lock; taken before tokens. ``exclusive`` is for removal only."""
     return db.scalar(
         select(User)
         .where(User.id == user_id)
@@ -759,7 +714,6 @@ def _lock_account(
 
 
 def lock_own_account(db: Session, user: User) -> User:
-    """Locked first, per the lock order; changes based on the old value take turns."""
     account = _lock_account(db, user.id)
     if account is None:
         raise AccountNoLongerExistsError
@@ -778,12 +732,11 @@ def hold_account(db: Session, user: User) -> None:
 
 
 def _for_issuing_a_token(email: str) -> Select[tuple[User]]:
-    """FOR NO KEY UPDATE, so simultaneous requests for an address issue one link."""
     return select(User).where(User.email == email).with_for_update(key_share=True)
 
 
 def _issued_recently(db: Session, model: _TokenModel, user: User) -> bool:
-    """The cooldown: otherwise anyone knowing an address could keep killing the link."""
+    """Without this cooldown, anyone knowing an address could keep killing the link."""
     now = _now()
     return db.scalar(
         select(
@@ -803,9 +756,7 @@ def _usable_token(
     raw_token: str,
     now: datetime,
 ) -> EmailVerificationToken | PasswordResetToken | None:
-    """Locks account then token: no double redemption, no deadlock with a new link."""
     token_hash = hash_token(raw_token)
-    # No lock yet: only to learn which account to lock; validity is decided below.
     user_id = db.scalar(select(model.user_id).where(model.token_hash == token_hash))
     if user_id is None or _lock_account(db, user_id) is None:
         return None

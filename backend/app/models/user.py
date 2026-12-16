@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
-        # Lowercase normalization makes the unique constraints case-insensitive.
         CheckConstraint("username = lower(username)", name="username_lowercase"),
         CheckConstraint("email = lower(email)", name="email_lowercase"),
     )
@@ -35,7 +34,6 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String)
     display_name: Mapped[str] = mapped_column(String(50))
     bio: Mapped[str | None] = mapped_column(String(160))
-    # A new picture replaces the old one, whose file is removed.
     avatar_id: Mapped[uuid.UUID | None] = mapped_column(unique=True)
     is_active: Mapped[bool] = mapped_column(server_default=true())
     email_verified_at: Mapped[datetime | None] = mapped_column()
@@ -47,12 +45,11 @@ class User(Base):
 
     @property
     def avatar_url(self) -> str | None:
-        """Names the picture too, so it changes whenever the picture does."""
         if self.avatar_id is None:
             return None
         return avatar_url(self.username, self.avatar_id)
 
-    # RESTRICT, passive_deletes="all": the ORM leaves these; erasure removes them first.
+    # The ORM leaves these alone because erasure removes them first.
     posts: Mapped[list[Post]] = relationship(
         back_populates="author",
         passive_deletes="all",
@@ -73,14 +70,12 @@ class User(Base):
         passive_deletes=True,
     )
 
-    # Rows where this user is the follower.
     following: Mapped[list[Follow]] = relationship(
         foreign_keys="Follow.follower_id",
         back_populates="follower",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
-    # Rows where this user is being followed.
     followers: Mapped[list[Follow]] = relationship(
         foreign_keys="Follow.following_id",
         back_populates="following",

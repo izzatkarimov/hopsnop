@@ -36,7 +36,6 @@ FOREIGN_ORIGIN = "https://evil.example"
 FRONTEND = "http://localhost:3000"
 UNREADABLE = {"detail": "The file is not a JPEG, PNG or WebP picture that can be read."}
 TOO_LARGE = {"detail": "The file is too large."}
-# No EXIF, XMP or ICCP chunk: only the image and its transparency.
 IMAGE_CHUNKS = {b"VP8 ", b"VP8L", b"VP8X", b"ALPH"}
 
 
@@ -62,11 +61,11 @@ def srgb_profile() -> bytes:
 
 def photo_with_metadata() -> bytes:
     exif = Image.Exif()
-    exif[0x010F] = "PhoneMaker"  # Make
-    exif[0x0110] = "PhoneModel 15"  # Model
-    exif[0x0131] = "EditorApp 2.0"  # Software
-    exif[0x0132] = "2026:10:19 23:59:00"  # DateTime
-    exif[0x013B] = "Alice Liddell"  # Artist
+    exif[0x010F] = "PhoneMaker"
+    exif[0x0110] = "PhoneModel 15"
+    exif[0x0131] = "EditorApp 2.0"
+    exif[0x0132] = "2026:10:19 23:59:00"
+    exif[0x013B] = "Alice Liddell"
     exif[0x8825] = {1: "N", 2: (52.0, 13.0, 37.0), 3: "E", 4: (21.0, 0.0, 30.0)}
     return picture(
         "JPEG",
@@ -94,7 +93,6 @@ def png_claiming(width: int, height: int) -> bytes:
     )
 
 
-# Lossy compression moves colours a little; these tell red from blue.
 def red(pixel: tuple[int, ...]) -> bool:
     return pixel[0] > 170 and pixel[1] < 90 and pixel[2] < 90
 
@@ -152,7 +150,6 @@ def test_nothing_but_the_pixels_is_kept() -> None:
 
 
 def test_picture_is_turned_the_right_way_up() -> None:
-    # EXIF orientation 6: shown upright only after a quarter turn clockwise.
     image = Image.new("RGB", (60, 30), (255, 0, 0))
     image.paste((0, 0, 255), (30, 0, 60, 30))
     exif = Image.Exif()
@@ -250,7 +247,6 @@ def test_picture_that_claims_too_many_pixels_is_refused_before_it_is_decoded(
         raise AssertionError("the picture must not be decoded")
 
     monkeypatch.setattr(ImageFile.ImageFile, "load", no_decoding)
-    # 100 million and 4 billion pixels, in files of a few dozen bytes.
     for bomb in (png_claiming(10_000, 10_000), png_claiming(65_535, 65_535)):
         assert len(bomb) < 100
 

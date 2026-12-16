@@ -89,8 +89,6 @@ class Before(Gate):
 
 
 class BeforeCommit:
-    """Stops before commit: the statement's rows are locked, nothing is committed."""
-
     def __init__(
         self, db: Session, statement: Callable[[ORMExecuteState], bool]
     ) -> None:

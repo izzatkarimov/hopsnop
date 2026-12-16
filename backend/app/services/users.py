@@ -1,5 +1,3 @@
-"""Follower counts are always computed from ``follows``, never stored."""
-
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -25,10 +23,9 @@ from app.services import auth as auth_service
 from app.services import images, two_factor
 from app.services.auth import hold_account
 
-# The only columns the profile API may write; the picture changes only by upload.
+# The only columns the profile API may write.
 EDITABLE_FIELDS = frozenset({"display_name", "bio"})
 
-# Deactivated and unverified accounts can't log in, so neither is shown anywhere.
 ACCOUNT_IS_SHOWN = (
     User.is_active.is_(True),
     User.email_verified_at.is_not(None),
@@ -51,8 +48,6 @@ class SelfFollowError(UserError):
 
 @dataclass(frozen=True)
 class PublicProfile:
-    """Has no private fields at all."""
-
     id: uuid.UUID
     username: str
     display_name: str
@@ -61,7 +56,6 @@ class PublicProfile:
     created_at: datetime
     followers_count: int
     following_count: int
-    # False for an anonymous reader; the one value here that depends on who asks.
     following: bool
 
 
@@ -77,7 +71,7 @@ class OwnProfile:
 def get_public_profile(
     db: Session, username: str, viewer: User | None
 ) -> PublicProfile | None:
-    """Only public columns are selected; private ones never leave the database here."""
+    """Selects only public columns, so private ones never leave the database."""
     followers_count, following_count = _follow_counts(User.id)
     row = db.execute(
         select(
@@ -121,10 +115,8 @@ def update_profile(
     user: User,
     changes: Mapping[str, str | None],
 ) -> OwnProfile:
-    """A missing field keeps its value; one mapped to None is cleared."""
     not_editable = changes.keys() - EDITABLE_FIELDS
     if not_editable:
-        # A caller bug, not bad input: the request schema has no such fields.
         raise ValueError(f"Not editable through the profile: {sorted(not_editable)}")
     for name, value in changes.items():
         setattr(user, name, value)
@@ -132,11 +124,7 @@ def update_profile(
     return get_own_profile(db, user)
 
 
-# File written before the row commits, old one removed after (see ``image_store``).
-
-
 def set_avatar(db: Session, user: User, upload: bytes) -> OwnProfile:
-    """Redrawn before locking (slow); the lock stops two uploads both keeping a file."""
     picture = images.make_picture(upload, "avatar")
     store = image_store()
     new_id = uuid.uuid4()
@@ -156,7 +144,6 @@ def set_avatar(db: Session, user: User, upload: bytes) -> OwnProfile:
 
 
 def remove_avatar(db: Session, user: User) -> OwnProfile:
-    """Removing none is not an error."""
     account = auth_service.lock_own_account(db, user)
     old_id = account.avatar_id
     account.avatar_id = None
@@ -167,13 +154,11 @@ def remove_avatar(db: Session, user: User) -> OwnProfile:
 
 
 def read_avatar(db: Session, username: str, avatar_id: uuid.UUID) -> bytes:
-    """Replaced, foreign or hidden pictures are not found, as a hidden profile is."""
     found = db.scalar(
         select(User.avatar_id).where(
             User.username == username, User.avatar_id == avatar_id, *ACCOUNT_IS_SHOWN
         )
     )
-    # Ends the transaction; the file is read after it.
     db.commit()
     data = image_store().read(avatar_id) if found is not None else None
     if data is None:
@@ -210,7 +195,6 @@ def is_followed_by(
 
 
 def _shown_user_id(db: Session, username: str, *, hold: bool = False) -> uuid.UUID:
-    """``hold`` locks FOR KEY SHARE until commit, for a row about to refer to it."""
     found = select(User.id).where(User.username == username, *ACCOUNT_IS_SHOWN)
     if hold:
         found = found.with_for_update(read=True, key_share=True)
@@ -221,15 +205,12 @@ def _shown_user_id(db: Session, username: str, *, hold: bool = False) -> uuid.UU
 
 
 def set_follow(db: Session, user: User, username: str, *, following: bool) -> bool:
-    """Idempotent; both accounts are held until the row is written, the user's first."""
     hold_account(db, user)
     target_id = _shown_user_id(db, username, hold=True)
 
     if following:
-        # The database refuses this too, but here it's an answer to the client.
         if target_id == user.id:
             raise SelfFollowError
-        # The primary key rules out a second row, so racing inserts can't both land.
         db.execute(
             insert(Follow)
             .values(follower_id=user.id, following_id=target_id)
@@ -242,14 +223,12 @@ def set_follow(db: Session, user: User, username: str, *, following: bool) -> bo
             )
         )
 
-    # Read after the change, in its transaction.
     now_following = db.scalar(select(is_followed_by(user, target_id)))
     db.commit()
     return now_following
 
 
 def get_follow_status(db: Session, viewer: User | None, username: str) -> bool:
-    """One query, so a hidden account is not found here either."""
     following = db.scalar(
         select(is_followed_by(viewer, User.id)).where(
             User.username == username, *ACCOUNT_IS_SHOWN
@@ -298,7 +277,6 @@ def _list_follows(
     limit: int,
     after: Cursor | None,
 ) -> Page[User]:
-    """A follow has no id: the other account's id breaks ties and goes in the cursor."""
     account_id = _shown_user_id(db, username)
     page = paginate(
         db,

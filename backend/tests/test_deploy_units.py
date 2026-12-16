@@ -1,5 +1,3 @@
-"""The systemd units and the alert hook in deploy/, read as text: only the server runs them."""
-
 import re
 from pathlib import Path
 

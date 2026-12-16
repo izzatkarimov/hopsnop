@@ -1,5 +1,3 @@
-"""Account export; a value gets in only if named by both a query and a schema field."""
-
 import io
 import uuid
 import zipfile
@@ -58,7 +56,6 @@ class Export:
 def export_account(
     db: Session, current: UserSession, *, password: str, code: str | None = None
 ) -> Export:
-    """Account locked while read, stories until their pictures are; commit releases."""
     account, used_recovery_code = auth_service.confirm_password_and_code(
         db, current, password=password, code=code
     )
@@ -92,7 +89,6 @@ def export_account(
     return Export(export, pictures, used_recovery_code)
 
 
-# Fixed, so the same data makes the same archive, apart from ``generated_at``.
 _ENTRY_TIME = (1980, 1, 1, 0, 0, 0)
 
 
@@ -102,7 +98,6 @@ def archive_name(export: Export) -> str:
 
 
 def archive(export: Export) -> bytes:
-    """The document is compressed; WebP pictures are stored as they are."""
     folder = archive_name(export)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as zip_file:
@@ -110,7 +105,6 @@ def archive(export: Export) -> bytes:
         def add(name: str, data: bytes, compression: int) -> None:
             entry = zipfile.ZipInfo(f"{folder}/{name}", date_time=_ENTRY_TIME)
             entry.compress_type = compression
-            # A plain file, readable and writable by whoever unpacks it.
             entry.external_attr = 0o644 << 16
             zip_file.writestr(entry, data)
 
@@ -124,13 +118,10 @@ def archive(export: Export) -> bytes:
     return buffer.getvalue()
 
 
-# A row key breaks ties, so the order is always the same.
-
-
 def _account(
     account: User, store: ImageStore, pictures: dict[str, bytes]
 ) -> ExportedAccount:
-    # Field by field: the row holds the password hash, which has no field to go into.
+    # Field by field, so the password hash in the row is never copied.
     avatar_file = None
     if account.avatar_id is not None:
         avatar_file = _add_picture(store, pictures, AVATAR_FILE, account.avatar_id)
@@ -149,7 +140,7 @@ def _account(
 
 
 def _two_factor(db: Session, user_id: uuid.UUID) -> ExportedTwoFactor:
-    """Selects the one column: the secret never leaves the database here."""
+    """Selects the one column, so the secret never leaves the database here."""
     enabled_at = db.scalar(
         select(TwoFactorCredential.enabled_at).where(
             TwoFactorCredential.user_id == user_id
@@ -206,7 +197,6 @@ def _link_requests(
 
 
 def _posts(db: Session, user_id: uuid.UUID) -> list[ExportedPost]:
-    """An erased post has no author, so this doesn't find it."""
     rows = db.execute(
         select(
             Post.id,
@@ -251,7 +241,6 @@ def _follows(
     of: InstrumentedAttribute[uuid.UUID],
     other: InstrumentedAttribute[uuid.UUID],
 ) -> list[ExportedFollow]:
-    """Only accounts that are shown are listed, as in the public follower lists."""
     rows = db.execute(
         select(User.username, Follow.created_at)
         .join(User, User.id == other)
@@ -267,7 +256,6 @@ def _follows(
 def _add_picture(
     store: ImageStore, pictures: dict[str, bytes], name: str, image_id: uuid.UUID
 ) -> str | None:
-    """Returns the name, or None if the file isn't in the store."""
     data = store.read(image_id)
     if data is None:
         return None
@@ -278,7 +266,6 @@ def _add_picture(
 def _stories(
     db: Session, user_id: uuid.UUID, store: ImageStore, pictures: dict[str, bytes]
 ) -> list[ExportedStory]:
-    """Held FOR KEY SHARE until commit, so a story's picture stays until it's read."""
     view_count = (
         select(func.count())
         .select_from(StoryView)

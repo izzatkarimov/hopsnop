@@ -1126,7 +1126,6 @@ def test_forged_cursor_cannot_reach_a_post_of_an_account_that_is_not_followed(
     hidden = add_post(session, carol, "Not followed", created_at=START)
     cursors = [
         encode_cursor(Cursor(created_at=START + timedelta(seconds=1), id=hidden.id)),
-        # The same instant, and an id that sorts after every other.
         encode_cursor(Cursor(created_at=START, id=uuid.UUID(int=2**128 - 1))),
         encode_cursor(Cursor(created_at=START, id=hidden.id)),
     ]
@@ -1314,7 +1313,6 @@ def test_feed_takes_the_same_queries_however_much_there_is(
 ) -> None:
     follow(session, bob_account, alice_account)
     add_post(session, alice_account)
-    # Like a real request, which starts with nothing loaded.
     session.expunge_all()
     with recorded_selects() as with_one:
         assert len(following(bob_client, limit=50).json()["items"]) == 1

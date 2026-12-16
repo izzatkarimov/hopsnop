@@ -26,8 +26,6 @@ from app.services.rate_limit import RateLimitedError
 from app.services.stories import StoryError
 from app.services.users import UserError
 
-# Every error has the same shape: {"detail": ...}.
-
 
 async def handle_service_error(
     request: Request, exc: AuthError | ImageError | PostError | StoryError | UserError
@@ -36,7 +34,7 @@ async def handle_service_error(
 
 
 async def handle_rate_limited(request: Request, exc: RateLimitedError) -> JSONResponse:
-    # One answer for every limit; which was reached isn't said.
+    # One answer for every limit, so it never says which one was reached.
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail},
@@ -45,7 +43,6 @@ async def handle_rate_limited(request: Request, exc: RateLimitedError) -> JSONRe
 
 
 async def handle_lost_reference(request: Request, exc: IntegrityError) -> JSONResponse:
-    """A write whose reference was just removed: a fallback, as services hold theirs."""
     if not isinstance(exc.orig, ForeignKeyViolation):
         raise exc
     return JSONResponse(
@@ -57,14 +54,13 @@ async def handle_lost_reference(request: Request, exc: IntegrityError) -> JSONRe
 async def handle_removed_account(
     request: Request, exc: ObjectDeletedError | StaleDataError
 ) -> JSONResponse:
-    """The caller's own rows vanished mid-request: answered as having no session."""
     return JSONResponse(status_code=401, content={"detail": "Not authenticated."})
 
 
 async def handle_validation_error(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    # By default errors echo the input, returning submitted passwords and tokens.
+    # By default errors echo the input, including passwords and tokens.
     errors = [
         {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
         for error in exc.errors()
@@ -75,7 +71,6 @@ async def handle_validation_error(
 async def handle_password_too_easy(
     request: Request, exc: PasswordTooEasyError
 ) -> JSONResponse:
-    # Pydantic's shape and wording for a ValueError: clients treat both refusals alike.
     error = {
         "loc": ["body", exc.field],
         "msg": f"Value error, {exc}",
@@ -85,7 +80,6 @@ async def handle_password_too_easy(
 
 
 async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-    # The client learns nothing of what went wrong; the exception still reaches the log.
     response = JSONResponse(
         status_code=500, content={"detail": "Internal server error."}
     )
@@ -94,7 +88,6 @@ async def handle_unexpected_error(request: Request, exc: Exception) -> JSONRespo
     return response
 
 
-# Part boundaries and headers, plus a caption of a few hundred bytes.
 _FORM_OVERHEAD_BYTES = 64 * 1024
 
 
@@ -103,22 +96,19 @@ async def health_check():
 
 
 def create_app() -> FastAPI:
-    """A function so environment-dependent parts can be rebuilt for another one."""
     docs_enabled = settings.api_docs_enabled
     app = FastAPI(
         title="Hopsnop API",
         version="0.1.0",
-        # CSRF defence for every route, present and future.
         dependencies=[Depends(verify_request_origin)],
-        # They describe every route, so only development serves them.
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
     )
 
-    # Listed inside out: the last added is the first to see a request.
+    # Listed inside out, so the last one added sees a request first.
 
-    # Innermost, so a body refused for size still gets the headers the two below add.
+    # Innermost, so a body refused for size still gets the headers added below.
     upload_body_bytes = settings.max_image_upload_bytes + _FORM_OVERHEAD_BYTES
     app.add_middleware(
         RequestBodyLimitMiddleware,
@@ -129,18 +119,16 @@ def create_app() -> FastAPI:
         },
     )
 
-    # Exactly one origin; a wildcard is never used with credentials.
+    # Exactly one origin, because a wildcard must never go with credentials.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type"],
-        # Scripts can't read these by default: retry time after a 429, export file name.
         expose_headers=["Retry-After", "Content-Disposition"],
     )
 
-    # Outermost: every response gets these, whatever produced it.
     app.add_middleware(SecurityHeadersMiddleware)
 
     app.include_router(auth_router)

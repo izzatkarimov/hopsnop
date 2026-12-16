@@ -140,7 +140,6 @@ def recorded_statements() -> Iterator[list[str]]:
     statements: list[str] = []
 
     def record(conn, cursor, statement, parameters, context, executemany) -> None:
-        # Savepoints belong to the test's transaction, not to the request.
         if "SAVEPOINT" not in statement:
             statements.append(" ".join(statement.split()))
 
@@ -490,7 +489,6 @@ def test_a_skip_does_not_start_the_cooldown(
     forgot(client)
     assert outbox.password_reset == []
 
-    # Well inside the cooldown, had the skip issued a link.
     pass_time(minutes=2)
     forgot(client)
 
@@ -831,9 +829,6 @@ def test_neither_the_address_nor_the_client_is_stored_as_it_is(
         assert re.fullmatch(r"[0-9a-f]{64}", value)
         for raw in (ALICE, "alice", "example.com", ADDRESS):
             assert raw not in value
-
-
-# Below: real transactions, as requests take turns. Cleaned up by ``remove_accounts``.
 
 
 def email_lock_is_free() -> bool:

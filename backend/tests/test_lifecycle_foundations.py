@@ -190,7 +190,6 @@ def test_every_transaction_of_the_application_runs_at_that_level() -> None:
 
 
 def test_level_is_set_by_the_application_and_not_left_to_the_server() -> None:
-    # A server whose own default is stricter, as an administrator may set it.
     stricter = {"options": "-c default_transaction_isolation=serializable"}
     engine = create_application_engine(settings.database_url, connect_args=stricter)
     try:
@@ -216,13 +215,11 @@ def test_every_connection_of_the_application_is_in_that_time_zone() -> None:
 
 
 def test_time_zone_is_set_by_the_application_and_not_left_to_the_server() -> None:
-    # A server in a local time zone that changes to winter time.
     local = {"options": "-c TimeZone=Europe/Warsaw"}
     engine = create_application_engine(settings.database_url, connect_args=local)
     try:
         with engine.connect() as connection:
             zone = connection.scalar(text("SHOW TimeZone"))
-            # 30 days apart, across the change to winter time on 25 October 2026.
             start, end = connection.execute(
                 text(
                     "SELECT timestamptz '2026-10-19 12:00:00+00',"
@@ -403,7 +400,6 @@ def test_account_is_locked_for_no_key_update_and_exclusively_for_update(
 
 
 def can_be_referred_to(user_id: uuid.UUID) -> bool:
-    """Asked without waiting, by taking the lock a foreign key takes on the row."""
     with SessionLocal() as db:
         try:
             db.execute(
@@ -457,7 +453,6 @@ def test_locking_an_account_brings_the_loaded_one_up_to_date(
     session: Session, alice_account: User
 ) -> None:
     loaded_hash = alice_account.password_hash
-    # Changed behind the back of the loaded object.
     session.execute(
         text("UPDATE users SET password_hash = 'changed' WHERE id = :id"),
         {"id": alice_account.id},
@@ -612,7 +607,6 @@ def test_confirmation_limit_is_a_setting_under_its_own_name(
     for name in Settings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
     monkeypatch.setenv("PASSWORD_CONFIRMATION_FAILURES", "3")
-    # The name it had while only one operation asked for the password.
     monkeypatch.setenv("PASSWORD_CHANGE_FAILURES", "99")
 
     configured = Settings(

@@ -48,7 +48,6 @@ NOT_AUTHENTICATED = {"detail": "Not authenticated."}
 WRONG_PASSWORD = {"detail": "Current password is incorrect."}
 INVALID_CREDENTIALS = {"detail": "Invalid username/email or password."}
 
-# Where a deletion is stopped: holding the account's row, or erased but uncommitted.
 DELETION_STOPS = {
     "holds the account": (auth_service, "_lock_account_if_unchanged"),
     "has removed everything": (erasure, "erase_account"),
@@ -233,7 +232,6 @@ def test_logins_and_a_deletion_all_at_once_leave_no_session(account) -> None:
 
 @contextmanager
 def stopped_between_its_session_and_its_account() -> Iterator[Gate]:
-    """Stops after the session's row is re-read, with the account's still to read."""
     gate = Gate()
     read_again = gate.wrap(lambda: None)
 
@@ -292,7 +290,6 @@ def test_request_whose_account_goes_between_two_looks_at_it_is_not_authenticated
 ) -> None:
     owner = account()
     asking, deleting = signed_in(owner, 0), signed_in(owner, 1)
-    # Last used a while ago: recording this use commits, and rows are then read again.
     a_day = func.make_interval(0, 0, 0, 1)
     with SessionLocal() as db:
         db.execute(
@@ -1136,7 +1133,6 @@ def test_names_are_taken_until_the_deletion_is_committed_and_free_from_then_on(
 
 
 def session_found_and_noted(monkeypatch: pytest.MonkeyPatch) -> Gate:
-    # Every request notes its session's use, which commits.
     monkeypatch.setattr(settings, "session_last_used_interval_seconds", 0)
     return stopped_after(monkeypatch, auth_service, "authenticate_session")
 

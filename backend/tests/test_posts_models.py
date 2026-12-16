@@ -196,7 +196,6 @@ def test_removing_a_parent_row_is_refused_by_the_database_itself(
 def test_reply_is_never_detached_from_its_parent_by_the_orm(
     session: Session, bob: User, post: Post
 ) -> None:
-    # Without passive_deletes="all" the ORM would NULL the parent and deletion succeed.
     reply = reply_to(session, post, bob)
     session.refresh(post)
     assert post.replies == [reply]

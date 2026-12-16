@@ -58,7 +58,6 @@ from app.services.email import (
 
 
 def _no_store(response: Response) -> None:
-    # Carries account data or the session cookie; nothing may keep a copy.
     response.headers["Cache-Control"] = "no-store"
 
 
@@ -77,7 +76,7 @@ def _set_session_cookie(
         value=raw_token,
         max_age=max_age,
         path="/",
-        # No Domain attribute: the cookie is only sent back to this host.
+        # No Domain attribute, so the cookie only goes back to this host.
         httponly=True,
         secure=settings.session_cookie_secure,
         samesite=settings.session_cookie_samesite,
@@ -110,7 +109,6 @@ def _login_limits(identifier: str, address: str) -> list[rate_limit.Limit]:
 
 
 def password_confirmation_limits(current: UserSession) -> list[rate_limit.Limit]:
-    """One counter per account, shared by every password-confirming operation."""
     return [
         rate_limit.Limit(
             "password-confirmation:account",
@@ -121,7 +119,6 @@ def password_confirmation_limits(current: UserSession) -> list[rate_limit.Limit]
 
 
 def data_export_limit(current: UserSession) -> rate_limit.Limit:
-    """Counts exports per account; a request refused for its password isn't one."""
     return rate_limit.Limit(
         "data-export:account",
         str(current.user_id),
@@ -130,7 +127,6 @@ def data_export_limit(current: UserSession) -> rate_limit.Limit:
 
 
 def registration_notice_limit(user_id: object) -> rate_limit.Limit:
-    """Per account, so registering can't be used to fill its owner's inbox."""
     return rate_limit.Limit(
         "registration-notice:account",
         str(user_id),
@@ -139,7 +135,6 @@ def registration_notice_limit(user_id: object) -> rate_limit.Limit:
 
 
 def two_factor_account_limit(user_id: object) -> rate_limit.Limit:
-    """Wrong codes, shared by every check of one; only a password holder can add any."""
     return rate_limit.Limit(
         "two-factor:account", str(user_id), settings.two_factor_failures_per_account
     )
@@ -176,7 +171,7 @@ def code_refused(
     email_sender: EmailSender,
     background_tasks: BackgroundTasks,
 ) -> JSONResponse:
-    """Returned, not raised: an error's own response wouldn't run the background task."""
+    """Returned instead of raised, because a raised error skips the background task."""
     if _failure_notice_is_due(db, user_id):
         send_security_notice(
             db,
@@ -217,10 +212,9 @@ def password_and_code_checked(
     with_code: bool = True,
     kept_on_success: Sequence[rate_limit.Limit] = (),
 ) -> _Result:
-    """Counted before any lock, as counting commits; each failure keeps its own count."""
+    """Counts before taking any lock, because counting commits."""
     user_id = current.user_id
     password_limits = password_confirmation_limits(current)
-    # No code, no code counters: a full one mustn't block an account with it off.
     code_limits = (
         [two_factor_account_limit(user_id), _two_factor_address_limit(address)]
         if with_code
@@ -235,7 +229,6 @@ def password_and_code_checked(
     try:
         result = check()
     except auth_service.AccountNoLongerExistsError:
-        # Account removed meanwhile, counters included; don't leave new counts behind.
         rate_limit.uncount_all(db, code_places[1:])
         rate_limit.forget(db, [*password_limits, *code_limits[:1], *kept_on_success])
         raise
@@ -246,7 +239,6 @@ def password_and_code_checked(
         rate_limit.uncount_all(db, [*password_places, *kept_places])
         raise
     except auth_service.AuthError:
-        # Neither was a guess: the password was right and no code was looked at.
         rate_limit.uncount_all(db, counted)
         raise
     rate_limit.uncount_all(db, [*password_places, *code_places])
@@ -256,7 +248,6 @@ def password_and_code_checked(
 def _notice_is_due(
     db: DbSession, holder: auth_service.AddressHolder, *, email: str, client: str
 ) -> bool:
-    """Counted for a deactivated holder too: the same work for every holder."""
     try:
         rate_limit.count(db, registration_notice_limit(holder.id))
     except rate_limit.RateLimitedError:
@@ -288,7 +279,7 @@ def register(
         display_name=data.display_name,
         client=address,
     )
-    # After the response, so its timing doesn't reveal which of the two it was.
+    # After the response, so timing can't reveal which case it was.
     if registration.raw_token is not None:
         background_tasks.add_task(
             email_sender.send_email_verification,
@@ -299,7 +290,7 @@ def register(
         db, registration.holder, email=data.email, client=address
     ):
         background_tasks.add_task(email_sender.send_registration_notice, to=data.email)
-    # Same answer whether or not the address is taken or a notice was just sent.
+    # Same answer whether or not the address is taken.
     return MessageResponse(
         message=(
             "If that email address can be used for a new account, a verification "
@@ -320,7 +311,7 @@ def login(
     address: ClientAddress,
     db: DbSession,
 ) -> AccountResponse | JSONResponse:
-    # Counted before the password check, so simultaneous attempts can't beat the limit.
+    # Counted before the password check, so parallel attempts can't beat the limit.
     counted = rate_limit.count_all(db, _login_limits(data.identifier, address))
     try:
         result = auth_service.log_in(
@@ -330,10 +321,8 @@ def login(
             replaced_token=request.cookies.get(settings.session_cookie),
         )
     except auth_service.EmailNotVerifiedError:
-        # The password was right, so this wasn't a guess.
         rate_limit.uncount_all(db, counted)
         raise
-    # Only failures are limited.
     rate_limit.uncount_all(db, counted)
     if isinstance(result, auth_service.LoginChallengeIssued):
         challenge = LoginChallengeResponse(
@@ -344,7 +333,7 @@ def login(
             content=challenge.model_dump(mode="json"),
         )
     session, raw_token = result
-    # The account may have gone since the commit; no cookie for a session that's gone.
+    # The account may have been deleted since the commit.
     account = auth_service.account_of(session)
     # The token leaves the server only in this cookie, never in the body.
     _set_session_cookie(response, raw_token)
@@ -361,7 +350,6 @@ def login_two_factor(
     email_sender: EmailSenderDep,
     background_tasks: BackgroundTasks,
 ) -> AccountResponse | JSONResponse:
-    """The second step: only here does a session start and the cookie get set."""
     raw_challenge = data.challenge.get_secret_value()
     address_place = rate_limit.count(db, _two_factor_address_limit(address))
     user_id = auth_service.challenge_owner(db, raw_challenge)
@@ -390,7 +378,7 @@ def login_two_factor(
         send_security_notice(
             db, completed.email, email_sender.send_recovery_code_used, background_tasks
         )
-    # The account may have gone since the commit; no cookie for a session that's gone.
+    # The account may have been deleted since the commit.
     account = auth_service.account_of(completed.session)
     _set_session_cookie(response, completed.raw_token)
     return AccountResponse.model_validate(account)
@@ -400,11 +388,10 @@ def login_two_factor(
 def start_two_factor(
     data: TwoFactorPasswordRequest,
     current: CurrentSession,
-    # Only enforces verification; the user comes from the session.
+    # Only enforces verification, since the user comes from the session.
     _verified: VerifiedUser,
     db: DbSession,
 ) -> TwoFactorStartResponse:
-    """A new secret, not active until confirmed; starting again replaces it."""
     limits = password_confirmation_limits(current)
     counted = rate_limit.count_all(db, limits)
     try:
@@ -415,7 +402,6 @@ def start_two_factor(
         rate_limit.forget(db, limits)
         raise
     except auth_service.TwoFactorAlreadyOnError:
-        # The password was right, so this wasn't a guess.
         rate_limit.uncount_all(db, counted)
         raise
     rate_limit.uncount_all(db, counted)
@@ -432,7 +418,7 @@ def confirm_two_factor(
     email_sender: EmailSenderDep,
     background_tasks: BackgroundTasks,
 ) -> RecoveryCodesResponse | JSONResponse:
-    """Turns it on; the recovery codes are shown this once. Other sessions end."""
+    """Turns it on, shows the recovery codes once and ends other sessions."""
     user_id = current.user_id
     try:
         email, recovery_codes = password_and_code_checked(
@@ -464,7 +450,7 @@ def replace_recovery_codes(
     email_sender: EmailSenderDep,
     background_tasks: BackgroundTasks,
 ) -> RecoveryCodesResponse | JSONResponse:
-    """A new set voids the old one; other sessions end."""
+    """Voids the old codes and ends other sessions."""
     user_id = current.user_id
     try:
         recovery_codes = password_and_code_checked(
@@ -493,7 +479,7 @@ def disable_two_factor(
     email_sender: EmailSenderDep,
     background_tasks: BackgroundTasks,
 ) -> MessageResponse | JSONResponse:
-    """Removes the secret, the recovery codes and open challenges; other sessions end."""
+    """Removes the secret and recovery codes and ends other sessions."""
     user_id = current.user_id
     try:
         email = password_and_code_checked(
@@ -517,7 +503,6 @@ def disable_two_factor(
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(request: Request, response: Response, db: DbSession) -> None:
-    """Succeeds whether or not the request carried a usable session."""
     raw_token = request.cookies.get(settings.session_cookie)
     if raw_token:
         auth_service.log_out(db, raw_token)
@@ -554,13 +539,13 @@ def resend_verification(
 ) -> MessageResponse:
     raw_token = auth_service.request_email_verification(db, data.email, client=address)
     if raw_token is not None:
-        # After the response, so its timing doesn't reveal that an account was found.
+        # After the response, so timing can't reveal that an account was found.
         background_tasks.add_task(
             email_sender.send_email_verification,
             to=data.email,
             url=email_verification_url(raw_token),
         )
-    # Same answer whether or not the account exists or a link was just issued.
+    # Same answer whether or not the account exists.
     return MessageResponse(
         message=(
             "If that email address belongs to an account that still needs "
@@ -584,13 +569,13 @@ def forgot_password(
 ) -> MessageResponse:
     raw_token = auth_service.request_password_reset(db, data.email, client=address)
     if raw_token is not None:
-        # After the response, so its timing doesn't reveal that an account was found.
+        # After the response, so timing can't reveal that an account was found.
         background_tasks.add_task(
             email_sender.send_password_reset,
             to=data.email,
             url=password_reset_url(raw_token),
         )
-    # Same answer whether or not the account exists or a link was just issued.
+    # Same answer whether or not the account exists.
     return MessageResponse(
         message=(
             "If that email address belongs to an account, a password reset "
@@ -610,7 +595,6 @@ def reset_password(data: ResetPasswordRequest, db: DbSession) -> MessageResponse
         data.token.get_secret_value(),
         data.new_password.get_secret_value(),
     )
-    # Whoever filled it had the old password; the owner mustn't wait out their window.
     rate_limit.forget(db, [two_factor_account_limit(user_id)])
     return MessageResponse(message="Password has been reset.")
 
@@ -619,7 +603,7 @@ def reset_password(data: ResetPasswordRequest, db: DbSession) -> MessageResponse
 def change_password(
     data: ChangePasswordRequest,
     current: CurrentSession,
-    # Only enforces verification; the user comes from the session.
+    # Only enforces verification, since the user comes from the session.
     _verified: VerifiedUser,
     address: ClientAddress,
     response: Response,
@@ -627,14 +611,13 @@ def change_password(
     email_sender: EmailSenderDep,
     background_tasks: BackgroundTasks,
 ) -> MessageResponse | JSONResponse:
-    """Needs the current password, and a code if it's on; other sessions end."""
-    # Before counting, like the schema's checks: a refused password costs no attempt.
+    """Ends other sessions once the password, and the code if it's on, are right."""
     auth_service.check_new_password(
         auth_service.account_of(current),
         data.new_password.get_secret_value(),
         field="new_password",
     )
-    # Read first: counting commits and expires this; the session may be gone by then.
+    # Read before counting, because counting commits and expires this object.
     remaining = current.expires_at - datetime.now(timezone.utc)
     user_id = current.user_id
     code = secret_or_none(data.code)
@@ -654,13 +637,11 @@ def change_password(
         )
     except auth_service.InvalidCodeError as error:
         return code_refused(db, error, user_id, email_sender, background_tasks)
-    # Whoever filled it had the old password; the owner mustn't wait out their window.
     rate_limit.forget(db, [two_factor_account_limit(user_id)])
     if changed.used_recovery_code:
         send_security_notice(
             db, changed.email, email_sender.send_recovery_code_used, background_tasks
         )
-    # The session keeps the time it had left, not a new lifetime.
     _set_session_cookie(
         response, changed.raw_token, max_age=max(1, int(remaining.total_seconds()))
     )
@@ -670,7 +651,7 @@ def change_password(
 def _counters_named_after(
     current: UserSession, address: str
 ) -> list[rate_limit.Limit]:
-    """Not the address's counter: removal mustn't refund that address's guesses."""
+    """Leaves the address's counter, so removal can't refund that address's guesses."""
     account = auth_service.account_of(current)
     limits = [
         *password_confirmation_limits(current),
@@ -702,8 +683,8 @@ def delete_account(
     email_sender: EmailSenderDep,
     background_tasks: BackgroundTasks,
 ) -> JSONResponse | None:
-    """Permanent; needs the password, and a code if it's on. Replies keep an empty place."""
-    # Worked out while the account can still be read.
+    """Permanent, once the password, and the code if it's on, are right."""
+    # Before deletion, while the account can still be read.
     to_forget = _counters_named_after(current, address)
     user_id = current.user_id
     code = secret_or_none(data.code)

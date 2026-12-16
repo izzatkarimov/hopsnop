@@ -341,7 +341,6 @@ def test_erasing_takes_the_same_statements_however_many_posts_there_are(
 def test_more_posts_can_be_erased_at_once_than_a_statement_takes_parameters(
     session: Session, alice: User, bob: User
 ) -> None:
-    # 65,535 is the most parameters a statement can have.
     count = 70_000
     session.execute(
         text(

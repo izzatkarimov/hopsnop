@@ -339,12 +339,12 @@ def test_only_its_author_can_edit_or_delete_a_reply(
 def test_reply_has_its_own_edit_window(
     alice_client: TestClient, bob_client: TestClient, clock
 ) -> None:
-    post = create(alice_client)  # 12:00
+    post = create(alice_client)
 
-    clock.advance(minutes=50)  # 12:50
+    clock.advance(minutes=50)
     created = reply(bob_client, post["id"]).json()
 
-    clock.advance(minutes=50)  # 13:40: the parent is 100 minutes old, the reply 50
+    clock.advance(minutes=50)
     assert alice_client.patch(
         f"/posts/{post['id']}", json={"content": "Edited"}
     ).status_code == 409
@@ -352,7 +352,7 @@ def test_reply_has_its_own_edit_window(
         f"/posts/{created['id']}", json={"content": "Edited"}
     ).status_code == 200
 
-    clock.advance(minutes=10)  # 13:50: the reply is 60 minutes old
+    clock.advance(minutes=10)
     assert bob_client.patch(
         f"/posts/{created['id']}", json={"content": "Too late"}
     ).status_code == 409

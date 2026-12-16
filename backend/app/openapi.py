@@ -1,5 +1,3 @@
-"""Prints the OpenAPI schema (``python -m app.openapi``); CI checks it's current."""
-
 import json
 import sys
 
