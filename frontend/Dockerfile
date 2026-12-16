@@ -1,7 +1,7 @@
 # The frontend, for production (deploy/compose.yml): Next.js's standalone server.
 
-# Node.js 22.23.4, Debian 13; the digest pins the exact build. glibc, as in CI.
-FROM node:22.23.4-trixie-slim@sha256:be1e2a3dc2c4fd68cdfadad2a696a280e0d2749098bee509230174d72fb768c6 AS build
+# Node.js 22.23.5, Debian 13; the digest pins the exact build. glibc, as in CI.
+FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS build
 
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /src
@@ -14,7 +14,7 @@ ARG NEXT_PUBLIC_API_URL
 RUN test -n "$NEXT_PUBLIC_API_URL" && npm run build
 
 
-FROM node:22.23.4-trixie-slim@sha256:be1e2a3dc2c4fd68cdfadad2a696a280e0d2749098bee509230174d72fb768c6
+FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
