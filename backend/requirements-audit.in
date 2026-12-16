@@ -1,4 +1,3 @@
-# The dependency audit's tool, pinned exactly and kept out of the environment the
-# tests run in. requirements-audit.txt is generated from it (README, Dependencies).
+# uv pip compile requirements-audit.in --universal --generate-hashes --python-version 3.12 --exclude-newer 2026-11-18T11:24:26Z --no-header -o requirements-audit.txt
 
 pip-audit==2.10.1

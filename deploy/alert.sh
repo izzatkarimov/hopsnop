@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Run by hopsnop-alert@.service when a unit fails: posts "UNIT failed on host HOST" to
-# HOPSNOP_ALERT_URL, and nothing else (deploy/README.md, Failure alerts).
 set -euo pipefail
 
 unit=${1:?usage: alert.sh UNIT}
@@ -14,7 +12,7 @@ if [ -z "${HOPSNOP_ALERT_URL:-}" ]; then
 fi
 
 message="$unit failed on host $(uname -n)"
-# The URL is a secret too: curl's own errors would print parts of it.
+# The URL is a secret too, and curl's own errors would print parts of it.
 if ! curl -q --silent --fail --proto =https,http --max-time 10 --retry 2 \
   --header "Content-Type: text/plain" --data-binary "$message" --output /dev/null \
   "$HOPSNOP_ALERT_URL" 2> /dev/null; then

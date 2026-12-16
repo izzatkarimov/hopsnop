@@ -1,6 +1,3 @@
-# The frontend, for production (deploy/compose.yml): Next.js's standalone server.
-
-# Node.js 22.23.5, Debian 13; the digest pins the exact build. glibc, as in CI.
 FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS build
 
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -9,7 +6,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
-# Built into the pages and the CSP, so it is fixed per image. Public, never a secret.
+# Built into the pages, so it is public and fixed per image.
 ARG NEXT_PUBLIC_API_URL
 RUN test -n "$NEXT_PUBLIC_API_URL" && npm run build
 
@@ -22,7 +19,7 @@ ENV NODE_ENV=production \
     PORT=3000
 
 WORKDIR /app
-# Owned by root: the server can read its code but not change it.
+# Owned by root, so the server can read its code but not change it.
 COPY --from=build /src/.next/standalone ./
 COPY --from=build /src/.next/static ./.next/static
 

@@ -1,9 +1,3 @@
-"""Stand-in for api.resend.com in the local proof only (deploy/test/README.md).
-
-`make-certs` prints a throwaway CA and a certificate for api.resend.com as JSON;
-`serve` answers POST /emails like Resend and prints each email as one JSON line.
-"""
-
 import datetime
 import http.server
 import json

@@ -1,5 +1,5 @@
 [Unit]
-Description=Hopsnop backup of the database and the pictures (deploy/README.md, Backups)
+Description=Hopsnop backup
 Requires=docker.service
 After=docker.service
 OnFailure=hopsnop-alert@%n.service
@@ -10,5 +10,5 @@ TimeoutStartSec=1h
 User=deploy
 WorkingDirectory=/srv/hopsnop/deploy
 ExecStart=/usr/bin/flock -w 3600 /run/lock/hopsnop.lock /srv/hopsnop/deploy/backup.sh
-# A killed run leaves backup.sh's container running; this removes it.
+# Removes the container a killed run of backup.sh leaves running.
 ExecStopPost=-/usr/bin/docker rm -f hopsnop-backup-images

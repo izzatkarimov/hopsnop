@@ -1,5 +1,4 @@
-# TLS for every site, certificates from Let's Encrypt, renewed automatically.
-# No access log: client addresses and paths are not written anywhere (deploy/README.md).
+# No access log, so client addresses and paths are never written.
 {
 	admin off
 	acme_ca https://acme-v02.api.letsencrypt.org/directory
@@ -9,7 +8,7 @@
 	}
 }
 
-# A year, every subdomain; no preload, which is hard to undo.
+# Preload is left out because it is hard to undo.
 (hsts) {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 }
@@ -34,7 +33,7 @@ www.{$SITE_DOMAIN} {
 	}
 }
 
-# The container's healthcheck only; this port is not published.
+# For the container's healthcheck only, so never publish this port.
 http://127.0.0.1:8080 {
 	respond "ok"
 }

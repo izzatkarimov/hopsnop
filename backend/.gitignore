@@ -4,5 +4,4 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .DS_Store
-# Uploaded pictures, in development (IMAGE_STORAGE_PATH).
 media/

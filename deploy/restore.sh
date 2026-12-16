@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Restores a folder written by backup.sh into an empty database and an empty picture
-# volume, then starts everything. Refuses anything else (deploy/README.md, Restoring).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -23,6 +21,6 @@ docker compose exec -T postgres pg_restore --username=hopsnop --dbname=hopsnop \
   --no-owner --exit-on-error --single-transaction < "$source_dir/database.dump"
 docker compose run --rm --no-deps -T restore-images < "$source_dir/images.tar.gz"
 
-# Migrations first, as on a deploy, in case the backup is older than the code.
+# Runs the migrations first, in case the backup is older than the code.
 docker compose up --detach --wait
 echo "Restored from $source_dir"

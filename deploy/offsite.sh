@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# The backups in BACKUP_ROOT, encrypted into the restic repository RESTIC_REPOSITORY
-# (deploy/README.md, Off-site copy). Does nothing unless that is set.
-#   offsite.sh                     forget and prune by date, upload, check (hopsnop-offsite.timer)
-#   offsite.sh fetch SNAPSHOT DIR  one snapshot, or latest, into DIR/<its folder name>/
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -32,7 +28,7 @@ export TZ=UTC
 
 stamp=%Y-%m-%dT%H%M%SZ
 now=$(date -u +%s)
-# BSD date first (deploy/test on a Mac), then GNU (the server).
+# BSD date first (the local proof on a Mac), then GNU (the server).
 utc() { date -u -r "$1" "+$2" 2> /dev/null || date -u -d "@$1" "+$2"; }
 parse() { date -u -j -f "$stamp" "$1" +%s 2> /dev/null || date -u -d "${1:0:10} ${1:11:2}:${1:13:2}:${1:15:2}" +%s 2> /dev/null; }
 
@@ -61,7 +57,7 @@ if [ "${1:-}" = fetch ]; then
 fi
 [ $# -eq 0 ] || { echo "usage: offsite.sh | offsite.sh fetch SNAPSHOT DIR" >&2; exit 2; }
 
-# The same rule as backup.sh, by the snapshot's own date: never by what is left on this server.
+# By each snapshot's own date, never by what is left on this server.
 last_expired=$(utc $((now - (keep_days - 1) * 86400)) %F)
 
 snapshots() {
@@ -76,7 +72,7 @@ for s in json.load(sys.stdin) or []:
 failed=0
 listing=$(snapshots) || { echo "Off-site: can't read the repository." >&2; exit 1; }
 
-# Deletion first, as in backup.sh. --max-unused 0: no pack keeps a forgotten snapshot's data.
+# --max-unused 0, so no pack keeps any of a forgotten snapshot's data.
 expired=$(printf '%s\n' "$listing" | awk -v last="$last_expired" 'NF && $2 <= last { print $1 }')
 if [ -n "$expired" ]; then
   echo "Forgetting $(printf '%s\n' "$expired" | wc -l | tr -d ' ') snapshot(s) dated $last_expired or earlier"
@@ -104,7 +100,6 @@ for dir in "$root"/20??-??-??T??????Z; do
   restic backup --quiet --host hopsnop --tag "$name" --time "$(utc "$epoch" '%Y-%m-%d %H:%M:%S')" "$dir" || failed=1
 done
 
-# Nightly the structure (a few MB); once a week every pack, downloaded and verified.
 if [ "$(date -u +%u)" = "$read_data_weekday" ]; then
   restic check --read-data || failed=1
 else

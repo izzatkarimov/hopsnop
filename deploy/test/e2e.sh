@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# HTTP checks through Caddy against the stack run.sh started (deploy/test/README.md).
-#   e2e.sh WORK full       headers; register, verify, log in, post, avatar; client addresses
-#   e2e.sh WORK restored   after a restore: the same account, post and avatar
 set -uo pipefail
 
 work=${1:?usage: e2e.sh WORK_DIR full|restored}
@@ -20,7 +17,7 @@ check() {
 equals() { [ "$1" = "$2" ] || { printf '        got: %s\n        expected: %s\n' "$1" "$2"; return 1; }; }
 contains() { case "$1" in *"$2"*) return 0 ;; *) printf '        %s\n        lacks: %s\n' "$1" "$2"; return 1 ;; esac; }
 
-# req NAME CURL_ARGS...: headers to NAME.h, body to NAME.b; prints the status.
+# Writes the headers to NAME.h and the body to NAME.b, and prints the status.
 req() {
   local name=$1
   shift

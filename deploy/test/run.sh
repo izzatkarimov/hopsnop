@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# The local proof of deploy/ (deploy/test/README.md): the production stack under
-# test names, deployed with deploy.sh, checked end to end; then the purge,
-# a failing deploy, a backup, its off-site copy, failure alerts, and a restore
-# from the off-site copy into a new stack. Everything it creates, secrets
-# included, is removed at the end.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -11,7 +6,7 @@ deploy=$(dirname "$here")
 project=hopsnop-localtest
 restored=hopsnop-restoretest
 canary=caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-# The release binaries, as on the server (deploy/README.md, Off-site copy); from SHA256SUMS, signature checked.
+# Checksums from the release's SHA256SUMS, whose signature was checked.
 restic_version=0.20.0
 restic_sums="21f0070ef2bc6f3da2e33c070628e3e026e5237ba5fcddb1f9e0e8cabdd809d5  restic_0.20.0_darwin_amd64.bz2
 0962c515acd9fb6937a658e9d8505200f72a6a0c6a2d334c0290b8002377dfb7  restic_0.20.0_darwin_arm64.bz2
@@ -80,7 +75,7 @@ EMAIL_FROM="Hopsnop <no-reply@hopsnop.localhost>"
 EOF
   mkdir -m 700 "$BACKUP_ROOT"
 )
-# flock is util-linux; elsewhere (macOS) the proof runs without the lock.
+# flock is util-linux, so on macOS the proof runs without the lock.
 if ! command -v flock > /dev/null; then
   printf '#!/bin/sh\nexit 0\n' > "$work/bin/flock"
   chmod +x "$work/bin/flock"
@@ -185,7 +180,6 @@ echo "End to end"
 
 echo "Retention purge, as the timer runs it"
 sql() { docker compose exec -T postgres psql --username=hopsnop --dbname=hopsnop --tuples-only --no-align --command="$1"; }
-# Past their periods: an account never verified, and a picture no row names.
 sql "INSERT INTO users (id, username, email, password_hash, display_name, created_at, updated_at)
   VALUES (gen_random_uuid(), 'never_verified', 'never_verified@example.com', 'x', 'Never verified', now() - interval '8 days', now() - interval '8 days')" > /dev/null
 orphan=00000000-0000-4000-8000-0000000000e2.webp
@@ -207,7 +201,7 @@ check "  every verified account kept" equals "$(sql "SELECT count(*) FROM users 
 sed 's/^/        /' "$work/purge.log"
 
 echo "Second deploy"
-# Untagged and unused, as postgres's image is after a `down`: only a plain prune removes it.
+# Like postgres's image after a `down`, which only a plain prune removes.
 docker pull --quiet "$canary" > /dev/null
 api_before=$(container api)
 since=$(date +%s)

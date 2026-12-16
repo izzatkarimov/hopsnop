@@ -1,11 +1,9 @@
-# Local proof only (deploy/test/README.md), on top of deploy/compose.yml:
-# account email goes to a fake Resend on this machine, never to api.resend.com.
 services:
   api:
     extra_hosts:
       - "api.resend.com:172.31.253.53"
     environment:
-      # Trusted for the fake's certificate; replaces every other CA in this container.
+      # Replaces every other CA in this container, so only the fake is trusted.
       SSL_CERT_FILE: /run/fake-resend/ca.pem
     volumes:
       - ${FAKE_RESEND_CERTS:?run deploy/test/run.sh}/ca.pem:/run/fake-resend/ca.pem:ro

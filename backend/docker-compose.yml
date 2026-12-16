@@ -1,7 +1,4 @@
-# The project keeps the name it had when this file lived in its own
-# repository (hopsnop-backend). Docker Compose prefixes volumes with the
-# project name, which otherwise comes from the directory, so without this the
-# database volume would be looked for under a new name and appear empty.
+# The old project name, so the existing database volume is still found.
 name: hopsnop-backend
 
 services:

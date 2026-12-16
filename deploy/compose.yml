@@ -1,6 +1,4 @@
-# Hopsnop in production on one host: PostgreSQL, the API, the frontend and
-# Caddy. Settings come from deploy/.env (.env.example); deploy/README.md says
-# how to run it. Only Caddy publishes ports, and only 80 and 443.
+# Only Caddy publishes ports, and only 80 and 443.
 name: hopsnop
 
 x-hardening: &hardening
@@ -13,7 +11,6 @@ x-hardening: &hardening
       max-size: "10m"
       max-file: "3"
 
-# The API, its migrations and the purge: one image and the same settings.
 x-backend: &backend
   <<: *hardening
   image: hopsnop-api:latest
@@ -49,8 +46,6 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Runs to the end before an API starts. deploy.sh also runs it on its own first,
-  # so that a failing migration leaves the running API in place.
   migrate:
     <<: *backend
     command: ["alembic", "upgrade", "head"]
@@ -66,7 +61,7 @@ services:
     build: ../backend
     environment:
       <<: *backend-environment
-      # Caddy's address below: the only sender whose X-Forwarded-For is believed.
+      # Caddy's address below, the only sender whose X-Forwarded-For is believed.
       FORWARDED_ALLOW_IPS: 172.31.253.2
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
     volumes:
@@ -116,15 +111,13 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Hourly from hopsnop-purge.timer: removes what is past its period (README, Retention purge).
   purge:
     <<: *backend
     profiles: [tools]
     environment:
       <<: *backend-environment
-      # Here, not in .env: it decides what is kept, so it is the same on every server.
+      # Here, not in .env, so every server keeps the same data.
       PURGE_UNVERIFIED_ACCOUNTS: "true"
-    # It refuses unless all three name this stack's database, server and pictures.
     command: ["python", "-m", "app.purge", "--execute", "--database", "hopsnop", "--host", "postgres:5432", "--images", "/data/media"]
     pull_policy: never
     volumes:
@@ -132,7 +125,6 @@ services:
     networks: [db]
     restart: "no"
 
-  # backup.sh and restore.sh: the pictures as a tar stream on stdout and stdin.
   backup-images:
     <<: *hardening
     image: hopsnop-api:latest
@@ -156,10 +148,8 @@ services:
     restart: "no"
 
 networks:
-  # No way out: only the containers on it can reach the database.
   db:
     internal: true
-  # Caddy and the frontend; the frontend needs nothing else.
   front:
     internal: true
   edge:
