@@ -6,10 +6,11 @@ OnFailure=hopsnop-alert@%n.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=3h
 User=deploy
 WorkingDirectory=/srv/hopsnop/deploy
 # Root-only, read by systemd. Without it the script does nothing and succeeds.
 EnvironmentFile=-/etc/hopsnop/offsite.env
 # An SFTP key in /etc/credstore, if any: ~deploy/.ssh/config finds it in $CREDENTIALS_DIRECTORY.
 ImportCredential=hopsnop-offsite-*
-ExecStart=/usr/bin/flock /run/lock/hopsnop.lock /srv/hopsnop/deploy/offsite.sh
+ExecStart=/usr/bin/flock -w 3600 /run/lock/hopsnop.lock /srv/hopsnop/deploy/offsite.sh

@@ -37,7 +37,7 @@ mkdir -p "$target"
 docker compose pause api
 trap 'docker compose unpause api' EXIT
 docker compose exec -T postgres pg_dump --username=hopsnop --dbname=hopsnop --format=custom > "$target/database.dump"
-docker compose run --rm --no-deps -T backup-images > "$target/images.tar.gz"
+docker compose run --rm --no-deps -T --name hopsnop-backup-images backup-images > "$target/images.tar.gz"
 docker compose unpause api
 trap - EXIT
 # Docker reports a paused container unhealthy until its next check passes; a deploy waits on that.

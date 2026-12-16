@@ -5,6 +5,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+TimeoutStartSec=2min
 # A throwaway user: no backups, no .env, no Docker.
 DynamicUser=yes
 ProtectHome=yes

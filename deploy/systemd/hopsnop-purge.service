@@ -6,7 +6,10 @@ OnFailure=hopsnop-alert@%n.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=30min
 User=deploy
 WorkingDirectory=/srv/hopsnop/deploy
 # Removes for real: --execute and its target are the purge service's command in compose.yml.
-ExecStart=/usr/bin/flock /run/lock/hopsnop.lock /usr/bin/docker compose run --rm --no-deps purge
+ExecStart=/usr/bin/flock -w 600 /run/lock/hopsnop.lock /usr/bin/docker compose run --rm --no-deps --name hopsnop-purge purge
+# A killed run leaves its container running; this removes it.
+ExecStopPost=-/usr/bin/docker rm -f hopsnop-purge

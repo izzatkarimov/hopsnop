@@ -6,6 +6,9 @@ OnFailure=hopsnop-alert@%n.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=1h
 User=deploy
 WorkingDirectory=/srv/hopsnop/deploy
-ExecStart=/usr/bin/flock /run/lock/hopsnop.lock /srv/hopsnop/deploy/backup.sh
+ExecStart=/usr/bin/flock -w 3600 /run/lock/hopsnop.lock /srv/hopsnop/deploy/backup.sh
+# A killed run leaves backup.sh's container running; this removes it.
+ExecStopPost=-/usr/bin/docker rm -f hopsnop-backup-images

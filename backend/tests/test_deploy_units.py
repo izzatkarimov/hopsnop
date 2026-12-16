@@ -7,6 +7,13 @@ import pytest
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 TIMED = ["hopsnop-backup.service", "hopsnop-offsite.service", "hopsnop-purge.service"]
+LOCK_WAIT_SECONDS = {"hopsnop-backup.service": 3600, "hopsnop-offsite.service": 3600, "hopsnop-purge.service": 600}
+TIME_LIMIT = {
+    "hopsnop-alert@.service": "2min",
+    "hopsnop-backup.service": "1h",
+    "hopsnop-offsite.service": "3h",
+    "hopsnop-purge.service": "30min",
+}
 
 
 def directives(unit: str) -> dict[str, list[str]]:
@@ -25,6 +32,36 @@ def test_every_timer_starts_one_of_the_timed_services() -> None:
 @pytest.mark.parametrize("unit", TIMED)
 def test_each_timed_service_alerts_when_it_fails(unit: str) -> None:
     assert directives(unit)["OnFailure"] == ["hopsnop-alert@%n.service"]
+
+
+@pytest.mark.parametrize("unit", TIMED)
+def test_each_timed_service_fails_when_it_cannot_get_the_lock_in_time(unit: str) -> None:
+    (command,) = directives(unit)["ExecStart"]
+
+    assert command.startswith(f"/usr/bin/flock -w {LOCK_WAIT_SECONDS[unit]} /run/lock/hopsnop.lock /")
+
+
+def test_every_oneshot_unit_has_a_time_limit() -> None:
+    units = sorted(path.name for path in (DEPLOY / "systemd").glob("*.service"))
+
+    assert [unit for unit in units if directives(unit).get("Type") == ["oneshot"]] == sorted(TIME_LIMIT)
+
+
+@pytest.mark.parametrize(("unit", "limit"), TIME_LIMIT.items())
+def test_a_run_past_its_time_limit_is_stopped_and_fails(unit: str, limit: str) -> None:
+    assert directives(unit)["TimeoutStartSec"] == [limit]
+
+
+@pytest.mark.parametrize(
+    ("unit", "container", "started_by"),
+    [
+        ("hopsnop-purge.service", "hopsnop-purge", "systemd/hopsnop-purge.service"),
+        ("hopsnop-backup.service", "hopsnop-backup-images", "backup.sh"),
+    ],
+)
+def test_a_killed_run_leaves_no_container_behind(unit: str, container: str, started_by: str) -> None:
+    assert directives(unit)["ExecStopPost"] == [f"-/usr/bin/docker rm -f {container}"]
+    assert re.search(rf"docker compose run [^\n]*--name {container} ", (DEPLOY / started_by).read_text())
 
 
 def test_the_alert_unit_reads_only_its_own_optional_file_and_never_alerts_on_itself() -> None:
@@ -52,7 +89,7 @@ def test_the_offsite_unit_runs_as_deploy_with_optional_root_only_settings() -> N
     assert offsite["User"] == ["deploy"]
     assert offsite["EnvironmentFile"] == ["-/etc/hopsnop/offsite.env"]
     assert offsite["ImportCredential"] == ["hopsnop-offsite-*"]
-    assert offsite["ExecStart"] == ["/usr/bin/flock /run/lock/hopsnop.lock /srv/hopsnop/deploy/offsite.sh"]
+    assert offsite["ExecStart"] == ["/usr/bin/flock -w 3600 /run/lock/hopsnop.lock /srv/hopsnop/deploy/offsite.sh"]
 
 
 def test_the_backup_neither_waits_for_nor_starts_the_offsite_copy() -> None:
