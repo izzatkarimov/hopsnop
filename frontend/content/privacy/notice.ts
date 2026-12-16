@@ -12,15 +12,16 @@ export type Block =
 
 export type Section = { id: string; title: string; blocks: Block[] };
 
-export const LAST_UPDATED = "2026-12-02";
+export const LAST_UPDATED = "2026-12-16";
 export const MINIMUM_AGE = 16;
 
 const { settings: s, code: c, deployment: d } = facts;
 
+const CONTACT = { href: "mailto:izzatcodes@gmail.com", text: "izzatcodes@gmail.com" };
+const HOSTING = "Hetzner Online GmbH";
+const RESEND_TERMS =
+  "Resend is a US company. Transfers to it are covered by the EU Standard Contractual Clauses in its Data Processing Addendum.";
 // Shown marked on the page until filled in.
-const CONTACT = { placeholder: "CONTACT EMAIL" };
-const HOSTING = { placeholder: "HOSTING PROVIDER" };
-const RESEND_TERMS = { placeholder: "RESEND TRANSFER TERMS" };
 const OFFSITE = { placeholder: "OFF-SITE STORAGE PROVIDER" };
 
 const p = (...text: Inline[]): Block => ({ kind: "paragraph", text });

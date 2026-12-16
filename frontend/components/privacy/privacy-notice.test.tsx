@@ -45,16 +45,24 @@ describe("PrivacyNotice", () => {
     );
   });
 
-  it("marks every placeholder still to be filled in", () => {
+  it("names the contact, the host and Resend's transfer terms, with no placeholder left", () => {
     const { container } = render(<PrivacyNotice />);
 
-    expect(Array.from(container.querySelectorAll("mark"), (mark) => mark.textContent)).toEqual([
-      "[CONTACT EMAIL]",
-      "[RESEND TRANSFER TERMS]",
-      "[HOSTING PROVIDER]",
-      "[CONTACT EMAIL]",
-      "[CONTACT EMAIL]",
-    ]);
+    const who = screen.getByRole("region", { name: "Who is responsible" });
+    expect(who).toHaveTextContent("Contact: izzatcodes@gmail.com. Write there about anything in this notice");
+    expect(within(who).getByRole("link", { name: "izzatcodes@gmail.com" })).toHaveAttribute(
+      "href",
+      "mailto:izzatcodes@gmail.com",
+    );
+    const recipients = screen.getByRole("region", { name: "Who receives your data" });
+    expect(recipients).toHaveTextContent(
+      "Resend processes this email on servers in its EU region. Resend is a US company. Transfers to it are covered by the EU Standard Contractual Clauses in its Data Processing Addendum.",
+    );
+    expect(recipients).toHaveTextContent("Hetzner Online GmbH, which runs the server Hopsnop is on, in the EU.");
+    expect(screen.getByRole("region", { name: "Your rights" })).toHaveTextContent(
+      "Restriction (Art. 18) and objection (Art. 21): write to izzatcodes@gmail.com.",
+    );
+    expect(container.querySelectorAll("mark")).toHaveLength(0);
   });
 
   it("says there are no off-site copies while offsite_copies is off", () => {
@@ -67,19 +75,24 @@ describe("PrivacyNotice", () => {
     expect(screen.getByRole("region", { name: "Who receives your data" })).not.toHaveTextContent("encrypted copy");
   });
 
-  it("loads nothing from anywhere else, and links out only to the authority", () => {
+  it("loads nothing from anywhere else, and links only to the contact address and the authority", () => {
     const { container } = render(<PrivacyNotice />);
 
     expect(container.querySelectorAll("img, script, iframe, link, style, video, audio, object")).toHaveLength(0);
-    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["https://uodo.gov.pl"]);
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "mailto:izzatcodes@gmail.com",
+      "mailto:izzatcodes@gmail.com",
+      "mailto:izzatcodes@gmail.com",
+      "https://uodo.gov.pl",
+    ]);
   });
 
   it("says when it was last updated, as a machine-readable date too", () => {
     render(<PrivacyNotice />);
 
-    const date = screen.getByText("2 December 2026");
+    const date = screen.getByText("16 December 2026");
     expect(date.tagName).toBe("TIME");
-    expect(date).toHaveAttribute("datetime", "2026-12-02");
+    expect(date).toHaveAttribute("datetime", "2026-12-16");
   });
 
   it("states the minimum age and that it isn't checked", () => {
@@ -123,13 +136,8 @@ describe("PrivacyNotice once offsite_copies is on", () => {
     const { container } = await renderWithOffsiteCopies();
 
     expect(Array.from(container.querySelectorAll("mark"), (mark) => mark.textContent)).toEqual([
-      "[CONTACT EMAIL]",
-      "[RESEND TRANSFER TERMS]",
-      "[HOSTING PROVIDER]",
       "[OFF-SITE STORAGE PROVIDER]",
       "[OFF-SITE STORAGE PROVIDER]",
-      "[CONTACT EMAIL]",
-      "[CONTACT EMAIL]",
     ]);
   });
 });
