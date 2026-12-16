@@ -1,8 +1,5 @@
 import { vi } from "vitest";
 
-/* Stand-in for fetch, answered from set-up replies; an unanswered request fails. */
-
-/** NEXT_PUBLIC_API_URL in vitest.config.mts. */
 export const API_URL = "http://api.test";
 
 export type ApiCall = {
@@ -44,7 +41,6 @@ function createApi() {
         : undefined;
     if (!route) {
       unhandled.push(`${method} ${url.href}`);
-      // Rejected like a request that reached nothing.
       throw new TypeError(`No reply set up for ${method} ${url.href}`);
     }
     const reply = route.replies[Math.min(route.served, route.replies.length - 1)];
@@ -60,7 +56,6 @@ function createApi() {
       vi.stubGlobal("fetch", vi.fn(fetchMock));
     },
 
-    /** One reply per request in turn; the last is repeated. */
     on(method: string, path: string, ...replies: Reply[]) {
       routes = routes.filter((r) => !(r.method === method && r.path === path));
       routes.push({ method, path, replies, served: 0 });

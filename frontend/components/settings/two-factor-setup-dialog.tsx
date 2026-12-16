@@ -26,7 +26,6 @@ import { useCopy } from "./use-copy";
 
 type FieldErrors = { password?: string; code?: string };
 
-/** Spaces every 4 characters; apps take the key with or without them. */
 function grouped(secret: string): string {
   return secret.match(/.{1,4}/g)?.join(" ") ?? secret;
 }
@@ -34,14 +33,9 @@ function grouped(secret: string): string {
 type TwoFactorSetupDialogProps = {
   onEnabled: (recoveryCodes: string[]) => void;
   onClose: () => void;
-  /** Turned on elsewhere meanwhile. */
   onOutOfDate: () => void;
 };
 
-/**
- * The password is kept from the first step until confirm, which needs it again,
- * and goes with this component when the dialog closes.
- */
 export function TwoFactorSetupDialog({
   onEnabled,
   onClose,
@@ -54,7 +48,6 @@ export function TwoFactorSetupDialog({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render.
   const inFlight = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -104,7 +97,6 @@ export function TwoFactorSetupDialog({
     inFlight.current = true;
     setSubmitting(true);
     try {
-      // Sent exactly as typed.
       setSetup(await startTwoFactor(password));
     } catch (error) {
       if (handleFailure(error)) return;
@@ -188,7 +180,7 @@ export function TwoFactorSetupDialog({
       }
     >
       {setup === null ? (
-        // method="post": before JS loads, GET would put the password in the URL.
+        // method="post", or before JS loads a GET would put the password in the URL.
         <form
           key="password"
           id={formId}
@@ -307,7 +299,7 @@ function SetupKey({ secret }: { secret: string }) {
     <div className="flex flex-col gap-2">
       <p className="text-meta font-medium text-muted">Can&apos;t scan it? Type this key instead:</p>
       <div className="flex items-center gap-2 rounded-item surface-well py-2 pr-2 pl-3">
-        {/* translate="no": page translation would send it to a third party. */}
+        {/* translate="no", or page translation would send it to a third party. */}
         <code
           translate="no"
           className="min-w-0 flex-1 font-mono text-body font-medium text-primary wrap-break-word"

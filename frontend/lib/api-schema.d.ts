@@ -47,10 +47,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Login Two Factor
-         * @description The second step: only here does a session start and the cookie get set.
-         */
+        /** Login Two Factor */
         post: operations["login_two_factor_auth_login_two_factor_post"];
         delete?: never;
         options?: never;
@@ -67,10 +64,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Start Two Factor
-         * @description A new secret, not active until confirmed; starting again replaces it.
-         */
+        /** Start Two Factor */
         post: operations["start_two_factor_auth_two_factor_start_post"];
         delete?: never;
         options?: never;
@@ -89,7 +83,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm Two Factor
-         * @description Turns it on; the recovery codes are shown this once. Other sessions end.
+         * @description Turns it on, shows the recovery codes once and ends other sessions.
          */
         post: operations["confirm_two_factor_auth_two_factor_confirm_post"];
         delete?: never;
@@ -109,7 +103,7 @@ export interface paths {
         put?: never;
         /**
          * Replace Recovery Codes
-         * @description A new set voids the old one; other sessions end.
+         * @description Voids the old codes and ends other sessions.
          */
         post: operations["replace_recovery_codes_auth_two_factor_recovery_codes_post"];
         delete?: never;
@@ -129,7 +123,7 @@ export interface paths {
         put?: never;
         /**
          * Disable Two Factor
-         * @description Removes the secret, the recovery codes and open challenges; other sessions end.
+         * @description Removes the secret and recovery codes and ends other sessions.
          */
         post: operations["disable_two_factor_auth_two_factor_disable_post"];
         delete?: never;
@@ -147,10 +141,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Logout
-         * @description Succeeds whether or not the request carried a usable session.
-         */
+        /** Logout */
         post: operations["logout_auth_logout_post"];
         delete?: never;
         options?: never;
@@ -254,7 +245,7 @@ export interface paths {
         put?: never;
         /**
          * Change Password
-         * @description Needs the current password, and a code if it's on; other sessions end.
+         * @description Ends other sessions once the password, and the code if it's on, are right.
          */
         post: operations["change_password_auth_change_password_post"];
         delete?: never;
@@ -274,7 +265,7 @@ export interface paths {
         put?: never;
         /**
          * Delete Account
-         * @description Permanent; needs the password, and a code if it's on. Replies keep an empty place.
+         * @description Permanent, once the password, and the code if it's on, are right.
          */
         post: operations["delete_account_auth_delete_account_post"];
         delete?: never;
@@ -350,7 +341,7 @@ export interface paths {
         head?: never;
         /**
          * Update My Profile
-         * @description Only the fields that are sent are changed; always the caller's profile.
+         * @description Only the fields that are sent are changed.
          */
         patch: operations["update_my_profile_users_me_patch"];
         trace?: never;
@@ -365,14 +356,11 @@ export interface paths {
         get?: never;
         /**
          * Set My Avatar
-         * @description Multipart form; redrawn as a 400x400 centre crop, no metadata kept.
+         * @description Multipart form, redrawn as a 400x400 centre crop without metadata.
          */
         put: operations["set_my_avatar_users_me_avatar_put"];
         post?: never;
-        /**
-         * Remove My Avatar
-         * @description Removing a picture that is not there is not an error.
-         */
+        /** Remove My Avatar */
         delete: operations["remove_my_avatar_users_me_avatar_delete"];
         options?: never;
         head?: never;
@@ -390,7 +378,7 @@ export interface paths {
         put?: never;
         /**
          * Export My Data
-         * @description Password, and a code if it's on; a ZIP, not a snapshot of one moment.
+         * @description A ZIP read over several queries, so not a snapshot of one moment.
          */
         post: operations["export_my_data_users_me_export_post"];
         delete?: never;
@@ -406,10 +394,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Profile
-         * @description No authentication is needed; `following` is false for an anonymous request.
-         */
+        /** Get Profile */
         get: operations["get_profile_users__username__get"];
         put?: never;
         post?: never;
@@ -426,10 +411,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Avatar
-         * @description No authentication; 404 once replaced or removed; browsers may cache for a day.
-         */
+        /** Get Avatar */
         get: operations["get_avatar_users__username__avatar__avatar_id__get"];
         put?: never;
         post?: never;
@@ -446,10 +428,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List User Posts
-         * @description Newest first, replies included. No authentication is needed.
-         */
+        /** List User Posts */
         get: operations["list_user_posts_users__username__posts_get"];
         put?: never;
         post?: never;
@@ -468,15 +447,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Follow User
-         * @description Takes effect at once; following a followed user is not an error.
-         */
+        /** Follow User */
         post: operations["follow_user_users__username__follow_post"];
-        /**
-         * Unfollow User
-         * @description Unfollowing a user who is not followed is not an error.
-         */
+        /** Unfollow User */
         delete: operations["unfollow_user_users__username__follow_delete"];
         options?: never;
         head?: never;
@@ -490,10 +463,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Follow Status
-         * @description No authentication is needed; always false for an anonymous caller.
-         */
+        /** Get Follow Status */
         get: operations["get_follow_status_users__username__follow_status_get"];
         put?: never;
         post?: never;
@@ -510,10 +480,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Followers
-         * @description Most recent follower first. No authentication is needed.
-         */
+        /** List Followers */
         get: operations["list_followers_users__username__followers_get"];
         put?: never;
         post?: never;
@@ -530,10 +497,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Following
-         * @description Most recently followed first. No authentication is needed.
-         */
+        /** List Following */
         get: operations["list_following_users__username__following_get"];
         put?: never;
         post?: never;
@@ -552,10 +516,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Create Post
-         * @description A reply if `parent_post_id` is given; the author is always the signed-in user.
-         */
+        /** Create Post */
         post: operations["create_post_posts_post"];
         delete?: never;
         options?: never;
@@ -570,17 +531,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Post
-         * @description No authentication needed; 404 if deleted or its author's account isn't shown.
-         */
+        /** Get Post */
         get: operations["get_post_posts__post_id__get"];
         put?: never;
         post?: never;
-        /**
-         * Delete Post
-         * @description Only the caller's own post.
-         */
+        /** Delete Post */
         delete: operations["delete_post_posts__post_id__delete"];
         options?: never;
         head?: never;
@@ -598,10 +553,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Replies
-         * @description Direct replies, newest first. No authentication; 404 if the post isn't shown.
-         */
+        /** List Replies */
         get: operations["list_replies_posts__post_id__replies_get"];
         put?: never;
         post?: never;
@@ -620,15 +572,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Like Post
-         * @description Only for a post the caller can see; any other is not found.
-         */
+        /** Like Post */
         post: operations["like_post_posts__post_id__like_post"];
-        /**
-         * Unlike Post
-         * @description Only for a post the caller can see; any other is not found.
-         */
+        /** Unlike Post */
         delete: operations["unlike_post_posts__post_id__like_delete"];
         options?: never;
         head?: never;
@@ -644,15 +590,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Repost Post
-         * @description Only for a post the caller can see; any other is not found.
-         */
+        /** Repost Post */
         post: operations["repost_post_posts__post_id__repost_post"];
-        /**
-         * Unrepost Post
-         * @description Only for a post the caller can see; any other is not found.
-         */
+        /** Unrepost Post */
         delete: operations["unrepost_post_posts__post_id__repost_delete"];
         options?: never;
         head?: never;
@@ -666,10 +606,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get For You Feed
-         * @description Every shown post, newest first, replies included. No authentication is needed.
-         */
+        /** Get For You Feed */
         get: operations["get_for_you_feed_feed_get"];
         put?: never;
         post?: never;
@@ -686,10 +623,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Following Feed
-         * @description Posts of users the caller follows, newest first, replies included.
-         */
+        /** Get Following Feed */
         get: operations["get_following_feed_feed_following_get"];
         put?: never;
         post?: never;
@@ -706,15 +640,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Stories
-         * @description Caller's and followed users' active stories, newest first; records no views.
-         */
+        /** List Stories */
         get: operations["list_stories_stories_get"];
         put?: never;
         /**
          * Create Story
-         * @description Multipart form; redrawn at most 1440 px, no metadata kept; shown for 24 hours.
+         * @description Multipart form, redrawn at most 1440 px without metadata, shown for 24 hours.
          */
         post: operations["create_story_stories_post"];
         delete?: never;
@@ -730,17 +661,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Story
-         * @description The caller's own or a followed user's, else not found; records no view.
-         */
+        /** Get Story */
         get: operations["get_story_stories__story_id__get"];
         put?: never;
         post?: never;
-        /**
-         * Delete Story
-         * @description Only the caller's own; its views and picture go with it.
-         */
+        /** Delete Story */
         delete: operations["delete_story_stories__story_id__delete"];
         options?: never;
         head?: never;
@@ -754,10 +679,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Story Media
-         * @description Always a server-made WebP; who may see it is checked per request (`no-cache`).
-         */
+        /** Get Story Media */
         get: operations["get_story_media_stories__story_id__media_get"];
         put?: never;
         post?: never;
@@ -778,7 +700,7 @@ export interface paths {
         put?: never;
         /**
          * View Story
-         * @description Repeatable, counted once per user; an author's look at their own isn't a view.
+         * @description Repeatable, and counted once per user but never for the author.
          */
         post: operations["view_story_stories__story_id__view_post"];
         delete?: never;
@@ -810,7 +732,7 @@ export interface components {
     schemas: {
         /**
          * AccountResponse
-         * @description Has private fields such as the email address: only for the account's owner.
+         * @description Only for the account's owner, as it has private fields such as the email.
          */
         AccountResponse: {
             /**
@@ -887,10 +809,7 @@ export interface components {
              */
             parent_post_id?: string | null;
         };
-        /**
-         * DeleteAccountRequest
-         * @description The password, and a code if it's on: the session says which account.
-         */
+        /** DeleteAccountRequest */
         DeleteAccountRequest: {
             /**
              * Password
@@ -900,10 +819,7 @@ export interface components {
             /** Code */
             code?: string | null;
         };
-        /**
-         * ExportRequest
-         * @description The password, and a code if it's on: the session says whose data.
-         */
+        /** ExportRequest */
         ExportRequest: {
             /**
              * Password
@@ -938,10 +854,7 @@ export interface components {
             /** Like Count */
             like_count: number;
         };
-        /**
-         * LoginChallengeResponse
-         * @description The password was right; a code is needed, and no session exists yet.
-         */
+        /** LoginChallengeResponse */
         LoginChallengeResponse: {
             /** Challenge */
             challenge: string;
@@ -968,7 +881,7 @@ export interface components {
         };
         /**
          * MyProfileResponse
-         * @description Has private fields such as the email address: only for the account's owner.
+         * @description Only for the account's owner, as it has private fields such as the email.
          */
         MyProfileResponse: {
             /**
@@ -1016,10 +929,7 @@ export interface components {
             /** Avatar Url */
             avatar_url: string | null;
         };
-        /**
-         * PostPageResponse
-         * @description Newest first.
-         */
+        /** PostPageResponse */
         PostPageResponse: {
             /** Items */
             items: components["schemas"]["PostResponse"][];
@@ -1029,10 +939,7 @@ export interface components {
              */
             next_cursor: string | null;
         };
-        /**
-         * PostResponse
-         * @description No deletion field: a deleted post is not returned at all.
-         */
+        /** PostResponse */
         PostResponse: {
             /**
              * Id
@@ -1065,10 +972,7 @@ export interface components {
             /** Is Reply */
             readonly is_reply: boolean;
         };
-        /**
-         * PublicProfileResponse
-         * @description Shown to anyone, signed in or not.
-         */
+        /** PublicProfileResponse */
         PublicProfileResponse: {
             /**
              * Id
@@ -1095,10 +999,7 @@ export interface components {
              */
             created_at: string;
         };
-        /**
-         * RecoveryCodesResponse
-         * @description Shown this once; only hashes are kept.
-         */
+        /** RecoveryCodesResponse */
         RecoveryCodesResponse: {
             /** Recovery Codes */
             recovery_codes: string[];
@@ -1187,10 +1088,7 @@ export interface components {
             /** Avatar Url */
             avatar_url: string | null;
         };
-        /**
-         * StoryPageResponse
-         * @description Newest first.
-         */
+        /** StoryPageResponse */
         StoryPageResponse: {
             /** Items */
             items: components["schemas"]["StoryResponse"][];
@@ -1200,10 +1098,7 @@ export interface components {
              */
             next_cursor: string | null;
         };
-        /**
-         * StoryResponse
-         * @description An expired or deleted story is not returned at all.
-         */
+        /** StoryResponse */
         StoryResponse: {
             /**
              * Id
@@ -1282,10 +1177,7 @@ export interface components {
             /** Otpauth Uri */
             otpauth_uri: string;
         };
-        /**
-         * UpdatePostRequest
-         * @description The text is all that can change.
-         */
+        /** UpdatePostRequest */
         UpdatePostRequest: {
             /**
              * Content
@@ -1295,7 +1187,7 @@ export interface components {
         };
         /**
          * UpdateProfileRequest
-         * @description Only sent fields change; ``null`` clears ``bio``; other fields are ignored.
+         * @description Only sent fields change, and null clears bio.
          */
         UpdateProfileRequest: {
             /**
@@ -1319,10 +1211,7 @@ export interface components {
              */
             next_cursor: string | null;
         };
-        /**
-         * UserSummaryResponse
-         * @description Linked by username, so there is no id.
-         */
+        /** UserSummaryResponse */
         UserSummaryResponse: {
             /** Username */
             username: string;

@@ -1,8 +1,5 @@
 import facts from "./facts.json";
 
-/* The privacy notice at /privacy. Every period comes from facts.json, which
-   backend/tests/test_privacy_notice.py checks against the code and deployment. */
-
 export type Inline = string | { placeholder: string } | { href: string; text: string };
 
 export type Block =
@@ -21,7 +18,6 @@ const CONTACT = { href: "mailto:izzatcodes@gmail.com", text: "izzatcodes@gmail.c
 const HOSTING = "Hetzner Online GmbH";
 const RESEND_TERMS =
   "Resend is a US company. Transfers to it are covered by the EU Standard Contractual Clauses in its Data Processing Addendum.";
-// Shown marked on the page until filled in.
 const OFFSITE = { placeholder: "OFF-SITE STORAGE PROVIDER" };
 
 const p = (...text: Inline[]): Block => ({ kind: "paragraph", text });
@@ -36,7 +32,7 @@ function count(n: number, unit: string): string {
 
 export const BACKUP_SENTENCE = `Backups are deleted before they are ${d.backup_keep_days} days old, provided one runs every day.`;
 
-// offsite_copies goes true at launch, once the off-site copy runs (deploy/README.md, Off-site copy).
+// Set offsite_copies in facts.json only once the off-site copy runs.
 const OFFSITE_RECIPIENTS: Inline[][] = d.offsite_copies
   ? [[OFFSITE, ", which stores an encrypted copy of the backups, in the EU. It doesn't have the key, so it can't read them."]]
   : [];

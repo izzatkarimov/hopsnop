@@ -7,7 +7,7 @@ import { useAuth } from "./auth-provider";
 import { SessionError } from "./session-error";
 import { SessionLoading } from "./session-loading";
 
-/** Navigation, not protection: the backend refusing requests keeps data safe. */
+/** Only navigation, since the backend refusing requests is what keeps data safe. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const router = useRouter();

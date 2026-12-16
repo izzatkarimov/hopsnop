@@ -38,16 +38,13 @@ type Phase =
 type Failure =
   | { type: "invalid_link" }
   | { type: "password"; message: string }
-  /** The request itself failed; the token may still be good. */
   | { type: "unexpected"; message: string };
 
 function failureOf(error: unknown): Failure {
-  // Unknown, expired, used, or of an inactive account.
   if (isApiError(error) && error.kind === "bad_request") {
     return { type: "invalid_link" };
   }
   if (isApiError(error) && error.kind === "validation") {
-    // A token the backend wouldn't even look up: the link is damaged.
     if (error.fieldErrors.token) return { type: "invalid_link" };
     const message = error.fieldErrors.new_password;
     if (message) return { type: "password", message };
@@ -71,14 +68,12 @@ export function ResetPassword() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
 
   useEffect(() => {
     if (!urlToken || token.current !== null) return;
     token.current = urlToken;
 
-    // Take the token out of the address bar and history.
     window.history.replaceState(null, "", window.location.pathname);
   }, [urlToken]);
 
@@ -100,7 +95,6 @@ export function ResetPassword() {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      // Sent exactly as typed.
       await resetPassword(value, password);
     } catch (error) {
       const failure = failureOf(error);
@@ -120,9 +114,7 @@ export function ResetPassword() {
     }
 
     token.current = null;
-    // Every session ended, perhaps this browser's: check again rather than assume.
     if (status !== "unauthenticated") retry();
-    // Disabled until the login page has taken over.
     router.replace(LOGIN_AFTER_PASSWORD_RESET);
   }
 
@@ -166,7 +158,7 @@ export function ResetPassword() {
     case "choosing":
       return (
         <AuthCard>
-          {/* method="post": before JS loads, GET would put the password in the URL. */}
+          {/* method="post", or before JS loads a GET would put the password in the URL. */}
           <form
             method="post"
             noValidate

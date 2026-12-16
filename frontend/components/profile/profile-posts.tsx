@@ -13,7 +13,6 @@ type ProfilePostsProps = {
   displayName: string;
 };
 
-/** Replies included: the backend has one list of an account's posts. */
 export function ProfilePosts({ username, displayName }: ProfilePostsProps) {
   const loadPosts = useCallback(
     (cursor?: string | null) => listUserPosts(username, { cursor }),

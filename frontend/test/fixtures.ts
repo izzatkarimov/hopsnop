@@ -5,8 +5,6 @@ import type { StoryPageResponse, StoryResponse } from "@/lib/stories";
 import { json } from "./api";
 import { account } from "./render";
 
-/* Made-up people; none of them exists. */
-
 export const viewerAuthor: PostAuthorResponse = {
   id: account.id,
   username: account.username,
@@ -75,7 +73,6 @@ export function storyId(n: number): string {
   return `5707e000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
-/** `n` minutes before now: a lower number is newer. */
 export function story(
   n: number,
   author: PostAuthorResponse,
@@ -124,9 +121,6 @@ export function myProfile(extra: Partial<MyProfileResponse> = {}): MyProfileResp
   };
 }
 
-/* Made-up secrets in the backend's formats; none of them opens anything. */
-
-/** The backend's words for a common password or one made from the account's details. */
 export const TOO_EASY_TO_GUESS =
   "This password is too easy to guess: it is commonly used, has appeared in a data breach, " +
   "or is made from your username, your email address or the name Hopsnop. Try a few unrelated words.";

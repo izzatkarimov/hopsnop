@@ -7,7 +7,6 @@ export const metadata: Metadata = { title: "Reset password" };
 
 export default function ResetPasswordPage() {
   return (
-    // The token is in the URL, known only in the browser; this fallback is prerendered.
     <Suspense
       fallback={
         <p role="status" className="text-center text-muted">

@@ -7,7 +7,6 @@ import { iconButtonClass } from "@/components/ui/icon-button";
 import { IconSettings, IconSettingsFilled } from "@/components/ui/icons";
 import { Wordmark } from "@/components/ui/wordmark";
 
-/** Phones only; the bottom bar has the rest of the navigation. */
 export function MobileHeader() {
   const active = isActivePath(usePathname(), "/settings");
   const Glyph = active ? IconSettingsFilled : IconSettings;

@@ -2,13 +2,9 @@ import type { ReactNode } from "react";
 
 type PageHeaderProps = {
   title: string;
-  /** A short line above the title; "" keeps its room until it's known. */
   eyebrow?: string;
-  /** Before the title, e.g. a back button. */
   leading?: ReactNode;
-  /** On the right of the title, e.g. a button. */
   actions?: ReactNode;
-  /** Below the title, e.g. tabs. */
   children?: ReactNode;
 };
 

@@ -81,7 +81,6 @@ async function choose(user: User, file = photo(), width = 2000, height = 1000) {
   loadPicture(image(), width, height);
 }
 
-/** The source square of the one picture drawn: x, y, width, height. */
 async function savedSquare(user: User, drawings: { args: number[] }[]) {
   await user.click(saveButton());
   await waitFor(() => expect(drawings).toHaveLength(1));
@@ -193,7 +192,6 @@ describe("Cropping a profile photo", () => {
     const { user } = await setup();
     await choose(user);
 
-    // The 280px circle shows 1000 pixels of the picture.
     fireEvent.pointerDown(cropArea(), { pointerId: 1, button: 0, clientX: 200, clientY: 100 });
     fireEvent.pointerMove(cropArea(), { pointerId: 1, clientX: 228, clientY: 100 });
     fireEvent.pointerMove(cropArea(), { pointerId: 1, clientX: 256, clientY: 100 });
@@ -238,7 +236,6 @@ describe("Cropping a profile photo", () => {
     act(() => cropArea().focus());
     await user.keyboard("{ArrowRight}{Shift>}{ArrowLeft}{/Shift}");
 
-    // 24 screen pixels to the left, at 1000 / 280.
     const [x] = await savedSquare(user, drawings);
     expect(x).toBeCloseTo(500 + (24 * 1000) / 280);
   });
@@ -319,10 +316,8 @@ describe("Saving a profile photo", () => {
     expect(screen.queryByRole("dialog", { name: "Profile photo" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change profile photo" })).toHaveFocus();
     await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith(preview(1)));
-    // The sidebar's, the header's and the dialog's.
     expect(pictureSources()).toEqual(Array(3).fill(`${API_URL}${NEW_PICTURE}`));
 
-    // Nothing is left to cancel.
     expect(within(edit).queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
     await user.click(within(edit).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

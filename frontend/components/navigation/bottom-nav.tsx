@@ -8,7 +8,6 @@ import { isActivePath, navItems } from "./nav-items";
 
 const items = navItems.filter((item) => item.inBottomNav);
 
-/** Phones only: a floating bar with New post in the middle. */
 export function BottomNav() {
   const pathname = usePathname();
 

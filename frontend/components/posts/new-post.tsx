@@ -9,14 +9,12 @@ import { NewPostDialog } from "./new-post-dialog";
 
 type NewPost = {
   open: () => void;
-  /** Published here and not yet shown by Home, newest first. */
   published: Post[];
   clearPublished: () => void;
 };
 
 const NewPostContext = createContext<NewPost | null>(null);
 
-/** The New post dialog, which the shell and Home's composer open. */
 export function NewPostProvider({ children }: { children: ReactNode }) {
   const viewer = useCurrentUser();
   const router = useRouter();
@@ -39,7 +37,6 @@ export function NewPostProvider({ children }: { children: ReactNode }) {
     setPublished((current) => [post, ...current]);
     setIsOpen(false);
     setAnnouncement("Your post was published.");
-    // Home shows it at the top, however far its first page has got.
     if (pathname !== "/") router.push("/");
   }
 

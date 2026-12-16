@@ -13,13 +13,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Lets the mobile bottom navigation respect the device safe area.
   viewportFit: "cover",
   themeColor: "#0f0e0e",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Rendered per request, so scripts carry this response's CSP nonce (see proxy.ts).
+  // Rendered per request, so scripts carry this response's CSP nonce.
   await connection();
 
   return (

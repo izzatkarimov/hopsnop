@@ -11,15 +11,13 @@ import type { IconProps } from "@/components/ui/icons";
 import { formatCount } from "@/lib/format";
 import type { Post } from "@/lib/types";
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 
 const pillClass =
   "inline-flex shrink-0 items-center gap-1 rounded-full text-meta tabular-nums focus-ring motion-safe:transition-colors disabled:cursor-default disabled:opacity-60";
 
 const layouts = {
-  // In a list: counts beside the icons.
   row: { bar: "flex items-center gap-1 pt-1", pill: "px-2 py-1" },
-  // A post's own page: the counts are in the stats line above.
   detail: { bar: "flex items-center justify-between px-6", pill: "p-2" },
 };
 
@@ -80,7 +78,6 @@ type PostActionsProps = {
   post: Post;
   replyHref: string;
   layout?: keyof typeof layouts;
-  /** No likes or reposts without a session. */
   disabled?: boolean;
   onToggleLike: () => void;
   onToggleRepost: () => void;
@@ -101,7 +98,6 @@ export function PostActions({
 
   return (
     <div className={layouts[layout].bar}>
-      {/* A link: replying happens on the post's page. No reply count exists. */}
       <Link
         href={replyHref}
         aria-label="Reply"

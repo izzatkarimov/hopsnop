@@ -84,7 +84,6 @@ describe("StoryTray", () => {
     await setup(json(200, storyPage([story(1, viewerAuthor)])));
 
     expect(await screen.findByRole("button", { name: "Your story" })).toBeInTheDocument();
-    // One's own stories wear no ring; the add badge sits on the picture.
     expect(ringOf("Your story")).toBeNull();
     expect(screen.getByRole("button", { name: "Add a story" })).toBeInTheDocument();
   });

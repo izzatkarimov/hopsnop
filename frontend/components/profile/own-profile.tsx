@@ -27,7 +27,6 @@ export function OwnProfile() {
   const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
-    // Set by the cleanup, so a stale request can't change the state.
     let ignore = false;
 
     getCurrentProfile().then(
@@ -55,18 +54,15 @@ export function OwnProfile() {
   }
 
   function handleSaved(profile: Profile) {
-    // The response is the saved profile, so nothing needs fetching again.
     setState({ status: "ready", profile });
     setEditing(false);
     setAnnouncement("Profile updated.");
-    // The sidebar and the composer show the same name and picture.
     updateUser({
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
     });
   }
 
-  /** Saved on its own, whatever becomes of the text being edited. */
   function handlePhotoChange(avatarUrl: string | null) {
     setState((current) =>
       current.status === "ready"

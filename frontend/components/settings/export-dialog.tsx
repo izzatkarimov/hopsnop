@@ -27,20 +27,17 @@ const CONTENTS = [
 ];
 
 type ExportDialogProps = {
-  /** Then a code is asked for as well. */
   twoFactorOn: boolean;
   onSaved: (filename: string) => void;
   onClose: () => void;
 };
 
-/** Password held only while typed; the export only in memory until saved. */
 export function ExportDialog({ twoFactorOn, onSaved, onClose }: ExportDialogProps) {
   const { expireSession } = useAuth();
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render.
   const inFlight = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const stepUp = useStepUpCode(twoFactorOn);
@@ -72,7 +69,6 @@ export function ExportDialog({ twoFactorOn, onSaved, onClose }: ExportDialogProp
     setSubmitting(true);
     let file: AccountExportFile;
     try {
-      // Sent exactly as typed.
       file = await downloadAccountExport(password, stepUp.sent());
     } catch (error) {
       inFlight.current = false;
@@ -118,7 +114,7 @@ export function ExportDialog({ twoFactorOn, onSaved, onClose }: ExportDialogProp
         </Button>
       }
     >
-      {/* method="post": before JS loads, GET would put the password in the URL. */}
+      {/* method="post", or before JS loads a GET would put the password in the URL. */}
       <form
         id={formId}
         method="post"

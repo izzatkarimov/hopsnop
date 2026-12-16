@@ -1,4 +1,4 @@
-/** The URL is let go of once the browser has had time to start its own copy. */
+/** The URL is released once the browser has had time to start its own copy. */
 export function saveFile(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

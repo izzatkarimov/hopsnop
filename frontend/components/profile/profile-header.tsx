@@ -14,7 +14,6 @@ const STATUS_MS = 4000;
 
 type ProfileHeaderProps = {
   profile: Profile;
-  /** Before Share, e.g. a follow button. */
   action?: ReactNode;
 };
 
@@ -69,7 +68,7 @@ export function ProfileHeader({ profile, action }: ProfileHeaderProps) {
         </div>
 
         {profile.bio && (
-          // User-written: only ever rendered as text.
+          // User-written, so only ever rendered as text.
           <p className="text-body whitespace-pre-wrap text-primary wrap-break-word">
             {profile.bio}
           </p>

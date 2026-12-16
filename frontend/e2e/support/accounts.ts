@@ -10,7 +10,6 @@ export type Account = {
   displayName: string;
 };
 
-/** Unique in every run, so tests running at once never meet. */
 export function newAccount(prefix: string): Account {
   const suffix = randomBytes(4).toString("hex");
   const username = `${prefix}_${suffix}`;
@@ -21,7 +20,6 @@ export function newAccount(prefix: string): Account {
   };
 }
 
-/** Registered and verified through the API: only the registration test uses the form. */
 export async function createAccount(request: APIRequestContext, prefix: string): Promise<Account> {
   const account = newAccount(prefix);
   const registered = await request.post(`${API_URL}/auth/register`, {
@@ -39,7 +37,6 @@ export async function createAccount(request: APIRequestContext, prefix: string):
   return account;
 }
 
-/** The context's own request API: the session cookie lands in the browser's jar. */
 export async function logIn(context: BrowserContext, account: Account, password = PASSWORD) {
   const answer = await context.request.post(`${API_URL}/auth/login`, {
     data: { identifier: account.username, password },

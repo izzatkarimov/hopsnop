@@ -2,10 +2,8 @@ import { ApiError, apiRequest, isApiError } from "./api";
 import { countCharacters, pageQuery } from "./posts";
 import type { Story, StoryAuthor } from "./types";
 
-/** After trimming. The backend's limit. */
 export const STORY_CAPTION_MAX_LENGTH = 150;
 
-/** Only a quick check; blank is no caption. */
 export function validateStoryCaption(value: string): string | null {
   const caption = value.trim();
   if (countCharacters(caption) > STORY_CAPTION_MAX_LENGTH) {
@@ -16,8 +14,6 @@ export function validateStoryCaption(value: string): string | null {
   }
   return null;
 }
-
-/* A story is published as a form, so there is no JSON request type. */
 
 export type StoryAuthorResponse = {
   username: string;
@@ -34,11 +30,8 @@ export type StoryResponse = {
   media_type: string;
   caption: string | null;
   created_at: string;
-  /** created_at plus 24 hours. */
   expires_at: string;
-  /** Always false for its author. */
   viewed_by_me: boolean;
-  /** Told to the author only; null for everyone else. */
   view_count: number | null;
 };
 
@@ -51,10 +44,8 @@ export type StoryViewResponse = {
   viewed: boolean;
 };
 
-/** The most the backend gives. */
 const PAGE_SIZE = 50;
 
-/** So at most 250 stories. */
 const MAX_PAGES = 5;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -172,7 +163,6 @@ export async function getStory(storyId: string): Promise<Story | null> {
   }
 }
 
-/** "validation": caption or file refused; status 413: too large; "rate_limited". */
 export async function createStory(file: Blob, caption: string): Promise<Story> {
   const form = new FormData();
   form.append("image", file);
@@ -184,7 +174,6 @@ export async function createStory(file: Blob, caption: string): Promise<Story> {
   );
 }
 
-/** Never recorded for one's own story. Can be repeated. */
 export async function recordStoryView(storyId: string): Promise<boolean> {
   const response: unknown = await apiRequest<StoryViewResponse>(
     `${storyPath(storyId)}/view`,
@@ -203,7 +192,6 @@ export async function deleteStory(storyId: string): Promise<void> {
 export type StoryGroup = {
   author: StoryAuthor;
   isOwn: boolean;
-  /** Oldest first, the order they are played in. Never empty. */
   stories: Story[];
   hasUnviewed: boolean;
 };

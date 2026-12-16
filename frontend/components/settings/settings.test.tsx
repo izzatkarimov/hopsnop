@@ -16,7 +16,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const scrollIntoView = vi.fn();
 
 beforeEach(() => {
-  // jsdom doesn't scroll.
   Element.prototype.scrollIntoView = scrollIntoView;
 });
 

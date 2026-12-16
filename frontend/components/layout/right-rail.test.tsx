@@ -5,7 +5,6 @@ import { renderSignedIn } from "@/test/render";
 import { AppShell } from "./app-shell";
 import { RightRail } from "./right-rail";
 
-// The navigation reads the current path, and RequireAuth may redirect.
 const path = vi.hoisted(() => ({ current: "/search" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => path.current,

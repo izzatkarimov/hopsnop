@@ -97,7 +97,6 @@ export function RegisterForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
 
   function fieldProps(field: Field) {
@@ -131,10 +130,8 @@ export function RegisterForm() {
         display_name: values.displayName.trim(),
         username: values.username.trim(),
         email: values.email.trim(),
-        // Sent exactly as typed.
         password: values.password,
       });
-      // No session yet: the backend requires a verified email first.
       router.push("/verify-email");
     } catch (error) {
       const rejected = fieldErrorsFrom(error);
@@ -149,7 +146,7 @@ export function RegisterForm() {
 
   return (
     <AuthCard note>
-      {/* method="post": before JS loads, GET would put the password in the URL. */}
+      {/* method="post", or before JS loads a GET would put the password in the URL. */}
       <form
         method="post"
         noValidate
@@ -204,7 +201,6 @@ export function RegisterForm() {
         <p className="text-center text-body text-secondary">
           Already have an account? <TextLink href="/login">Log in</TextLink>
         </p>
-        {/* No checkbox: the account is a contract, not consent (see the notice). */}
         <p className="text-center text-meta text-muted">
           How Hopsnop uses your data: <TextLink href="/privacy">Read our privacy notice</TextLink>
         </p>

@@ -1,6 +1,5 @@
 import { IconLock, IconPerson } from "@/components/ui/icons";
 
-/** What a lookup can find, beside the page or, where there is no room, on it. */
 export function SearchTips() {
   return (
     <div className="flex flex-col items-start gap-3 p-4">

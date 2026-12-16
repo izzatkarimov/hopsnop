@@ -1,14 +1,10 @@
-/* The square cut from a chosen picture. Positions are in the picture's own pixels. */
-
 export type Size = { width: number; height: number };
 
-/** The middle of the square, and how far it is zoomed in; 1 is the largest square. */
 export type Crop = { x: number; y: number; zoom: number };
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 3;
 
-/** Twice what the backend keeps. */
 const MAX_OUTPUT_SIDE = 800;
 const JPEG_QUALITY = 0.92;
 
@@ -20,7 +16,6 @@ export function cropSide(size: Size, zoom: number): number {
   return Math.min(size.width, size.height) / zoom;
 }
 
-/** Always inside the picture. */
 function fit(size: Size, { x, y, zoom }: Crop): Crop {
   const fitted = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
   const half = cropSide(size, fitted) / 2;
@@ -35,7 +30,6 @@ export function initialCrop(size: Size): Crop {
   return { x: size.width / 2, y: size.height / 2, zoom: MIN_ZOOM };
 }
 
-/** Moves the picture under the square, so the square moves the other way. */
 export function moveCrop(size: Size, crop: Crop, dx: number, dy: number): Crop {
   return fit(size, { ...crop, x: crop.x - dx, y: crop.y - dy });
 }
@@ -52,7 +46,6 @@ export class CanvasBlockedError extends Error {
 }
 
 const PROBE = [34, 51, 196];
-// Some browsers add a little noise, which does no harm.
 const PROBE_TOLERANCE = 8;
 
 /** Some privacy settings return noise for a canvas, which must never be uploaded. */
@@ -72,7 +65,6 @@ function canvasIsReadable(): boolean {
   });
 }
 
-/** The browser turns the picture by its EXIF orientation, and none of its metadata is kept. */
 export async function cropPicture(
   image: HTMLImageElement,
   crop: Crop,
@@ -92,7 +84,6 @@ export async function cropPicture(
   context.imageSmoothingQuality = "high";
   context.drawImage(image, crop.x - side / 2, crop.y - side / 2, side, side, 0, 0, output, output);
 
-  // PNG keeps the transparency the other types can have.
   const type = sourceType === "image/jpeg" ? "image/jpeg" : "image/png";
   return new Promise((resolve, reject) => {
     canvas.toBlob(

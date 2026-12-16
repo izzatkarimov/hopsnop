@@ -15,7 +15,7 @@ export default function PublicError({
     console.error(error);
   }, [error]);
 
-  // Generic on purpose: internal error details are not exposed to users.
+  // Generic on purpose, so internal error details are not shown to users.
   return (
     <div role="alert">
       <EmptyState

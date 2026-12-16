@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { IconChevron } from "@/components/ui/icons";
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 
 const bubbles = {
   default: "surface-raised text-secondary",
@@ -30,11 +30,8 @@ type SettingsRowProps = {
   title: ReactNode;
   badge?: ReactNode;
   detail?: ReactNode;
-  /** On the right, e.g. a button. */
   action?: ReactNode;
-  /** The whole row is then a button that opens a dialog. */
   onOpen?: () => void;
-  /** A hairline under it. */
   divided?: boolean;
 };
 
@@ -102,7 +99,6 @@ type SettingsCardProps = {
   title: string;
   hint?: string;
   danger?: boolean;
-  /** Between the heading and the rows. */
   notice?: ReactNode;
   children: ReactNode;
 };

@@ -8,14 +8,12 @@ type NewPostButtonProps = {
   placement: "sidebar" | "bottom-bar";
 };
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 const placements = {
-  // A round button on the 72px rail, the full-width pill from 1024px.
   sidebar: "size-10 lg:w-full lg:px-4",
   "bottom-bar": "size-12",
 };
 
-/** Opens the New post dialog, on any page. */
 export function NewPostButton({ placement }: NewPostButtonProps) {
   const { open } = useNewPost();
 

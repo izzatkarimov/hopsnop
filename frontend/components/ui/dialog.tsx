@@ -7,7 +7,7 @@ import { Button } from "./button";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 const widths = {
   sm: "max-w-100",
   md: "max-w-120",
@@ -18,36 +18,22 @@ const widths = {
 };
 
 type DialogProps = {
-  /** Names the dialog; a panel with a header also shows it there. */
   title: string;
-  /** Called on Escape and Cancel; the parent unmounts the dialog to close it. */
   onClose: () => void;
   children: ReactNode;
-  /**
-   * "panel": a header, a body and a footer.
-   * "fullscreen": only the children, over a darker backdrop, e.g. the story viewer.
-   */
   variant?: "panel" | "fullscreen";
   footer?: ReactNode;
-  /** False when the body has its own heading; it then needs a way to cancel too. */
   header?: boolean;
-  /** The header's left side instead of Cancel, e.g. a back button. */
   headerStart?: ReactNode;
-  /** The header's right side, e.g. "Step 1 of 2". */
   headerEnd?: ReactNode;
-  /** The body reaches the panel's edges, e.g. for a cover. */
   flush?: boolean;
-  /** False while something is being sent, or until the user may leave. */
   dismissible?: boolean;
-  /** Focused on open; otherwise the dialog itself. */
   initialFocus?: RefObject<HTMLElement | null>;
   size?: keyof typeof widths;
-  /** Runs first; a key it prevents the default of is left alone. */
   onKeyDown?: (event: KeyboardEvent<HTMLDialogElement>) => void;
   ref?: Ref<HTMLDialogElement>;
 };
 
-/** A modal <dialog>: open while mounted; focus goes back where it came from. */
 export function Dialog({
   title,
   onClose,
@@ -78,7 +64,7 @@ export function Dialog({
     (initialFocus?.current ?? dialog).focus();
 
     return () => {
-      // Closed first: while it's modal, the rest of the page can't take focus.
+      // Closed first, because while it's modal the rest of the page can't take focus.
       if (dialog.open) dialog.close();
       if (opener?.isConnected) opener.focus();
     };
@@ -90,11 +76,9 @@ export function Dialog({
 
   function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     onKeyDown?.(event);
-    // E.g. a menu inside that Escape closes first.
     if (event.defaultPrevented) return;
 
     if (event.key === "Escape") {
-      // Handled here so it works the same in every browser.
       event.preventDefault();
       requestClose();
       return;

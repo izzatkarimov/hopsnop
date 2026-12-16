@@ -72,7 +72,6 @@ export function ResendVerificationForm() {
 
       {formError && <Notice tone="error">{formError}</Notice>}
       {sent && (
-        // The backend answers the same whether or not the address has an account.
         <Notice tone="info">
           If that address belongs to an account that still needs verifying, a
           new link is on its way.

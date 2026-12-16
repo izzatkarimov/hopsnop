@@ -4,7 +4,6 @@ import { IconShieldCheck } from "@/components/ui/icons";
 
 type AuthCardProps = {
   children: ReactNode;
-  /** The privacy line under the card. */
   note?: boolean;
 };
 
@@ -27,9 +26,7 @@ export function AuthCard({ children, note = false }: AuthCardProps) {
 type AuthHeadingProps = {
   title: string;
   description?: ReactNode;
-  /** An IconBadge; centres the heading. */
   badge?: ReactNode;
-  /** Focused when the user comes back to this step. */
   headingRef?: Ref<HTMLHeadingElement>;
 };
 
@@ -56,7 +53,6 @@ type AuthScreenProps = Omit<AuthHeadingProps, "headingRef"> & {
   note?: boolean;
 };
 
-/** A card with a heading, for the steps that aren't a single form. */
 export function AuthScreen({ title, description, badge, note, children }: AuthScreenProps) {
   return (
     <AuthCard note={note}>

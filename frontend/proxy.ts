@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { contentSecurityPolicy, generateNonce } from "@/lib/security-headers";
 
-/** On the request too: Next.js reads the nonce there while rendering. */
+/** Set on the request too, because Next.js reads the nonce there while rendering. */
 export function proxy(request: NextRequest) {
   const policy = contentSecurityPolicy({
     nonce: generateNonce(),
@@ -20,7 +20,6 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Pages only: scripts, styles, fonts and the icons run nothing under a policy.
       source: "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|apple-icon\\.png).*)",
       // Link prefetches fetch data for a page, not a page.
       missing: [

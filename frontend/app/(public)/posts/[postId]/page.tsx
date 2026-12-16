@@ -8,9 +8,7 @@ type PostPageProps = {
 };
 
 export default async function PostPage({ params }: PostPageProps) {
-  // Whatever was typed; PostThread only asks the API for a post id's shape.
   const { postId } = await params;
 
-  // Each post gets its own state, so no stale replies show while loading.
   return <PostThread key={postId} postId={postId} />;
 }

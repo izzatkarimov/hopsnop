@@ -16,7 +16,6 @@ function drawn() {
   return { svg, size, d, dark };
 }
 
-/** What a camera would see, 4 pixels to a module. */
 function photograph(size: number, dark: number[][]) {
   const scale = 4;
   const width = size * scale;
@@ -39,7 +38,6 @@ describe("QrCode", () => {
 
     expect(svg.tagName.toLowerCase()).toBe("svg");
     expect(svg).toHaveAttribute("viewBox", `0 0 ${size} ${size}`);
-    // Nothing in the path but whole modules.
     expect(d.replace(MODULE, "")).toBe("");
     expect(decodeQR(photograph(size, dark))).toBe(URI);
   });

@@ -6,9 +6,8 @@ import { PICTURE_TYPES } from "@/lib/profile-validation";
 import { buttonClass } from "./button";
 import { IconImage } from "./icons";
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 
-// The input before it is hidden but takes the focus, so the label shows its ring.
 const labelClass =
   "cursor-pointer peer-focus-visible:inset-ring peer-focus-visible:inset-ring-ink/72 peer-focus-visible:ring-4 peer-focus-visible:ring-accent/40 peer-disabled:cursor-not-allowed peer-disabled:opacity-50";
 
@@ -22,7 +21,6 @@ type PhotoInputProps = {
   describedBy?: string;
 };
 
-/** A file input that looks like a button. */
 export function PhotoInput({
   label,
   inputRef,

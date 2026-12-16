@@ -22,7 +22,7 @@ type Failure =
   | { type: "expired" }
   | { type: "unexpected"; message: string };
 
-/** The challenge lives here only: never in the URL, storage or a log. */
+/** The challenge lives only here, never in the URL, storage or a log. */
 type Step = { name: "password" } | { name: "code"; challenge: string };
 
 export function LoginForm() {
@@ -32,10 +32,8 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  // Only when coming back from the code step, not on the page's first load.
   const focusHeading = useRef(false);
 
   useEffect(() => {
@@ -63,10 +61,8 @@ export function LoginForm() {
     setSubmitting(true);
     setFailure(null);
     try {
-      // GuestOnly moves on once auth state changes; the form stays disabled until then.
       const pending = await logIn({ identifier: identifier.trim(), password });
       if (pending) {
-        // An expired challenge needs a new login, so the password isn't kept.
         setPassword("");
         setStep({ name: "code", challenge: pending.challenge });
         inFlight.current = false;
@@ -91,7 +87,7 @@ export function LoginForm() {
 
   return (
     <AuthCard note>
-      {/* method="post": before JS loads, GET would put the password in the URL. */}
+      {/* method="post", or before JS loads a GET would put the password in the URL. */}
       <form
         method="post"
         noValidate
@@ -104,13 +100,12 @@ export function LoginForm() {
           headingRef={headingRef}
         />
 
-        {/* Reads the URL, browser-only; its boundary lets the rest prerender. */}
         <Suspense fallback={null}>
           <PasswordResetNotice />
         </Suspense>
         {failure && <FailureNotice failure={failure} />}
 
-        {/* Neither field is marked on a failed login: that would say which one was wrong. */}
+        {/* Neither field is marked on failure, as that would say which one was wrong. */}
         <div className="flex flex-col gap-4">
           <Field
             label="Username or email"
@@ -157,7 +152,7 @@ function toFailure(error: unknown): Failure {
   if (isEmailNotVerifiedError(error)) {
     return { type: "unverified" };
   }
-  // A 422 means input no account could have, so it's answered as wrong credentials.
+  // A 422 means input no account could have, so answer as wrong credentials.
   if (
     isApiError(error) &&
     (error.kind === "unauthenticated" || error.kind === "validation")

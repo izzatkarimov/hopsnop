@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "./auth-provider";
 
-/** The user may well be signed in, so this isn't the signed-out view. */
 export function SessionError() {
   const { retry } = useAuth();
 

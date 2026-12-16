@@ -12,7 +12,6 @@ type ReplyComposerProps = {
   onSubmit: (content: string) => Promise<void>;
 };
 
-/** Inline on a post's page, with the same limits as a new post. */
 export function ReplyComposer({ viewer, onSubmit }: ReplyComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputId = useId();

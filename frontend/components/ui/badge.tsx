@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 const tones = {
   success: "bg-success/16 text-success",
   ink: "bg-ink/16 text-ink",
@@ -9,7 +9,6 @@ const tones = {
 
 type BadgeProps = {
   tone: keyof typeof tones;
-  /** Leading, decorative; 12px. */
   icon?: ReactNode;
   children: ReactNode;
 };

@@ -26,36 +26,27 @@ import type { Neighbours, Viewing } from "./use-stories";
 
 export const STORY_DURATION_MS = 5000;
 
-/** A press this long only paused it: letting go doesn't move on. */
 const LONG_PRESS_MS = 500;
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 
-// The whole screen on phones; from 640px 9:16, at most 432×768, smaller on short screens.
 const cardClass =
   "relative h-full w-full overflow-clip bg-black sm:aspect-9/16 sm:h-[min(48rem,calc(100dvh-4rem))] sm:w-auto sm:shrink-0 sm:rounded-tile sm:shadow-story";
 
-// Half the card, from 1100px.
 const neighbourClass = "hidden aspect-9/16 h-[min(24rem,calc(50dvh-2rem))] shrink-0 wide:block";
 
-// On the card's edges on phones, beside it from 640px.
 const stepButtonClass = "absolute top-1/2 z-20 -translate-y-1/2 sm:static sm:size-10 sm:translate-y-0";
 
 type StoryViewerProps = Viewing & {
   neighbours: Neighbours;
-  /** Changes with every move, also to the same story, which restarts it. */
   step: number;
   announcement: string;
   onNext: () => void;
   onPrevious: () => void;
   onClose: () => void;
-  /** Opens another author's stories at the one they start from. */
   onOpen: (username: string) => void;
-  /** Called when the picture has loaded, which is when it has been seen. */
   onSeen: (story: Story) => void;
-  /** Resolves with why it couldn't be deleted, or null once it's gone. */
   onDelete: (story: Story) => Promise<string | null>;
-  /** Resolves with whether the story is still there. */
   onPictureError: (story: Story) => Promise<boolean>;
 };
 
@@ -77,14 +68,12 @@ export function StoryViewer({
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
-  // By story id, so nothing carries over to the next one.
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [brokenId, setBrokenId] = useState<string | null>(null);
   const [menuForId, setMenuForId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<{ id: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // Held from one story to the next, until it's pressed again.
   const [paused, setPaused] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
@@ -106,7 +95,6 @@ export function StoryViewer({
   const playKey = `${story.id}:${step}`;
   const url = apiAssetUrl(story.mediaUrl);
 
-  // A control gone with its story leaves no focus behind.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
@@ -118,7 +106,6 @@ export function StoryViewer({
     remaining.current = STORY_DURATION_MS;
   }, [playKey]);
 
-  // The time left is kept while paused.
   useEffect(() => {
     if (!running) return;
     const started = Date.now();
@@ -141,7 +128,6 @@ export function StoryViewer({
 
   function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     lastInput.current = "keyboard";
-    // The menu and the question keep their own keys.
     if (menuOpen || confirming) return;
 
     if (event.key === "ArrowRight") {
@@ -151,7 +137,6 @@ export function StoryViewer({
       event.preventDefault();
       onPrevious();
     } else if (event.key === " " && !reducedMotion) {
-      // On a link or a button, Space is theirs.
       if (event.target instanceof Element && event.target.closest("a, button")) return;
       event.preventDefault();
       setPaused((value) => !value);
@@ -164,7 +149,6 @@ export function StoryViewer({
   }
 
   function handleFocus(event: FocusEvent<HTMLDivElement>) {
-    // Paused only for focus the keyboard moved there, not a click.
     setKeyboardFocus(event.target.matches("a, button") && lastInput.current === "keyboard");
   }
 
@@ -211,7 +195,6 @@ export function StoryViewer({
     deleteInFlight.current = true;
     setDeleting(true);
     setDeleteError(null);
-    // Resolves with null once the story is gone and the viewer has moved on.
     const error = await onDelete(story);
     deleteInFlight.current = false;
     setDeleting(false);
@@ -246,7 +229,7 @@ export function StoryViewer({
 
         <div className={cardClass}>
           {url && !broken ? (
-            // A plain <img>: the browser loads it from the API, with the cookie.
+            // A plain <img>, so the browser loads it from the API with the cookie.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={story.id}
@@ -275,7 +258,6 @@ export function StoryViewer({
             className="pointer-events-none absolute inset-x-0 bottom-0 h-50 bg-linear-to-t from-black/64 to-transparent"
           />
 
-          {/* For pointers only: Previous, Next and Pause do the same for everyone. */}
           <div
             aria-hidden="true"
             onPointerDown={press}
@@ -327,7 +309,6 @@ export function StoryViewer({
                 Story {position + 1} of {group.stories.length}
               </span>
               <div className="pointer-events-auto ml-auto flex shrink-0 items-center gap-1">
-                {/* Nothing moves by itself with reduced motion, so there's nothing to pause. */}
                 {!reducedMotion && (
                   <IconButton
                     label="Pause"
@@ -444,7 +425,6 @@ type NeighbourProps = {
   onOpen: (username: string) => void;
 };
 
-/** Pointer only, never focused and hidden from screen readers: Next and Previous reach the same authors. */
 function Neighbour({ side, viewing, onOpen }: NeighbourProps) {
   if (!viewing) return <div aria-hidden="true" className={neighbourClass} />;
 
@@ -459,7 +439,7 @@ function Neighbour({ side, viewing, onOpen }: NeighbourProps) {
       className={`relative cursor-pointer overflow-clip rounded-field bg-black ${neighbourClass}`}
     >
       {url && (
-        // No onLoad: showing a picture here records no view.
+        // Showing a picture here must record no view, so there is no onLoad.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={url}

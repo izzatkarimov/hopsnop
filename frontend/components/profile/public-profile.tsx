@@ -20,16 +20,13 @@ type State =
   | { status: "error"; message: string }
   | { status: "ready"; profile: PublicProfileData };
 
-/** Shows only what the endpoint returns; nothing here decides what a viewer may see. */
 export function PublicProfile({ username }: { username: string }) {
   const auth = useAuth();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  // So a profile read after an earlier change can't replace what a later one showed.
   const latestFollowChange = useRef(0);
 
   useEffect(() => {
-    // Set by the cleanup, so a stale request can't change the state.
     let ignore = false;
 
     getPublicProfile(username).then(
@@ -62,7 +59,6 @@ export function PublicProfile({ username }: { username: string }) {
         ? { ...current, profile: { ...current.profile, followedByViewer } }
         : current,
     );
-    // No counts in the follow answer, so read the profile; on failure keep the last.
     try {
       const profile = await getPublicProfile(username);
       if (!profile || latestFollowChange.current !== change) return;
@@ -114,7 +110,6 @@ export function PublicProfile({ username }: { username: string }) {
       <ProfileHeader
         profile={profile}
         action={
-          // Only a shortcut: the backend decides whose profile a request may change.
           isOwnProfile ? (
             <ButtonLink href="/profile" icon={<IconPencil size={16} />}>
               Edit profile

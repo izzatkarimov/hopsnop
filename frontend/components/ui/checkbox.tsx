@@ -5,7 +5,6 @@ import { IconCheck } from "./icons";
 type CheckboxProps = Omit<ComponentProps<"input">, "type" | "id" | "className" | "children"> & {
   label: ReactNode;
   hint?: string;
-  /** Replaces the hint, marks the box invalid and is linked to it. */
   error?: string | null;
 };
 

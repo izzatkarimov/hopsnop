@@ -18,7 +18,6 @@ function Text({ parts }: { parts: Inline[] }) {
   return parts.map((part, index) => {
     if (typeof part === "string") return part;
     if ("placeholder" in part) {
-      // Marked, so an unfilled one can't pass for the real thing.
       return (
         <mark key={index} className="rounded-chip bg-warning/16 px-1 font-semibold text-warning">
           [{part.placeholder}]
@@ -79,7 +78,6 @@ function NoticeBlock({ block }: { block: Block }) {
   }
 }
 
-/** The text is content/privacy/notice.ts, so the page and its tests read the same. */
 export function PrivacyNotice() {
   return (
     <Card as="article" className="flex flex-col gap-8 p-6">

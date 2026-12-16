@@ -1,7 +1,6 @@
 import localFont from "next/font/local";
 
-// Google Fonts' subset files, one call each so every file keeps its unicode-range.
-// Stacks and fallbacks are in globals.css: Turbopack names `variable` after the const.
+// One call per subset file, so each keeps its unicode-range.
 
 const bricolageVietnamese = localFont({
   src: "./bricolage-grotesque/vietnamese.woff2",
@@ -39,7 +38,6 @@ const bricolageLatinExt = localFont({
   ],
 });
 
-// Weight axis only: its default optical size (14) and width (100) are the ones we use.
 const bricolageLatin = localFont({
   src: "./bricolage-grotesque/latin.woff2",
   weight: "200 800",
@@ -136,7 +134,6 @@ const jetbrainsMonoLatinExt = localFont({
   ],
 });
 
-// Only recovery codes and the two-factor key use it, so it isn't preloaded.
 const jetbrainsMonoLatin = localFont({
   src: "./jetbrains-mono/latin.woff2",
   weight: "100 800",
@@ -154,7 +151,7 @@ const jetbrainsMonoLatin = localFont({
   ],
 });
 
-// next/font needs each call assigned to a const; exported so none is unused.
+// Exported so no const is unused, since next/font needs each call assigned to one.
 export const fonts = [
   bricolageVietnamese,
   bricolageLatinExt,

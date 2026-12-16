@@ -8,18 +8,16 @@ import { groupStories } from "@/lib/stories";
 import type { StoryGroup } from "@/lib/stories";
 import type { Story } from "@/lib/types";
 
-/** The longest wait setTimeout keeps, about 24.8 days. */
+/** The longest delay setTimeout accepts, about 24.8 days. */
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
 type State = {
   viewer: string;
   status: "loading" | "error" | "ready";
-  /** Counts load attempts, so a retry loads it again. */
   attempt: number;
   stories: Story[];
   written: Story[];
   current: string | null;
-  /** Counts every move, so showing a story again restarts it. */
   step: number;
   announcement: string;
 };
@@ -189,7 +187,6 @@ function reducer(state: State, action: Action): State {
 
 export type Viewing = { group: StoryGroup; story: Story };
 
-/** The authors either side of the one being viewed, at the story each would open on. */
 export type Neighbours = { previous: Viewing | null; next: Viewing | null };
 
 function opening(group: StoryGroup | undefined): Viewing | null {
@@ -199,7 +196,6 @@ function opening(group: StoryGroup | undefined): Viewing | null {
 export function useStories(viewerUsername: string) {
   const { expireSession } = useAuth();
   const [state, dispatch] = useReducer(reducer, viewerUsername, initialState);
-  // A ref, so a view is sent once even if the picture reloads before React renders.
   const viewsSent = useRef(new Set<string>());
 
   useEffect(() => {
@@ -219,7 +215,6 @@ export function useStories(viewerUsername: string) {
     };
   }, [state.attempt, expireSession]);
 
-  // Taken out as it expires, by this device's clock.
   useEffect(() => {
     if (state.stories.length === 0) return;
     const soonest = Math.min(...state.stories.map((story) => Date.parse(story.expiresAt)));
@@ -256,12 +251,10 @@ export function useStories(viewerUsername: string) {
         return;
       }
       handleAuthError(error);
-      // Not recorded, so it's asked for again when next shown.
       viewsSent.current.delete(story.id);
     }
   }
 
-  /** Resolves with why it couldn't be deleted, or null once it's gone. */
   async function deleteStory(story: Story): Promise<string | null> {
     try {
       await storiesApi.deleteStory(story.id);

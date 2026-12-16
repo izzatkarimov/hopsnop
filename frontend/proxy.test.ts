@@ -1,4 +1,4 @@
-// Experimental Next.js API: after a Next upgrade, check it before the matcher.
+// An experimental Next.js API, so recheck it first after a Next upgrade.
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { describe, expect, it } from "vitest";
 import { config } from "./proxy";

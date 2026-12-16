@@ -39,7 +39,7 @@ async function postsShown() {
   return articles.map((article) => article.getAttribute("aria-label"));
 }
 
-/** Browsers keep the space after sr-only "Like, "; dom-accessibility-api drops it. */
+/** Browsers keep the space after "Like, ", but dom-accessibility-api drops it. */
 function counted(label: string, count: number) {
   return new RegExp(`^${label}, ?${count}$`);
 }

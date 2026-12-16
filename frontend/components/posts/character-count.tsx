@@ -5,12 +5,10 @@ const RADIUS = 9;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 type CharacterCountProps = {
-  /** For the textarea's aria-describedby, once the count shows. */
   id: string;
   remaining: number;
 };
 
-/** The ring is decorative; the count is text, and only near or over the limit. */
 export function CharacterCount({ id, remaining }: CharacterCountProps) {
   const used = POST_MAX_LENGTH - remaining;
   const progress = Math.min(1, Math.max(0, used / POST_MAX_LENGTH));

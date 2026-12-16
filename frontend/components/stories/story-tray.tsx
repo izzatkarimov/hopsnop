@@ -24,7 +24,6 @@ function TraySkeleton() {
   ));
 }
 
-/** Loaded on its own, so the feed goes on whatever happens to it. */
 export function StoryTray() {
   const viewer = useCurrentUser();
   const stories = useStories(viewer.username);
@@ -38,7 +37,6 @@ export function StoryTray() {
     const before = wasOpen.current;
     wasOpen.current = { viewer: viewerOpen, adding };
     if (before.viewer && !viewerOpen) {
-      // The opener may be gone, with the last of its author's stories.
       const opener = openerRef.current;
       (opener?.isConnected ? opener : addButtonRef.current)?.focus();
     } else if (before.adding && !adding) {
@@ -59,7 +57,6 @@ export function StoryTray() {
       <ul className="flex items-start gap-3 overflow-x-auto p-4">
         <li className="flex w-18 shrink-0 flex-col items-center gap-2">
           <div className="relative">
-            {/* No ring for one's own stories: the badge says what can be done. */}
             {own ? (
               <button
                 type="button"
@@ -74,7 +71,6 @@ export function StoryTray() {
                 <Avatar user={viewer} size="story" />
               </span>
             )}
-            {/* The same button with stories or without, so focus can come back to it. */}
             <button
               ref={addButtonRef}
               type="button"

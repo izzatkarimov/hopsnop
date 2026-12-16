@@ -9,10 +9,8 @@ const DONE = "done";
 
 export const LOGIN_AFTER_PASSWORD_RESET = `/login?${PARAM}=${DONE}`;
 
-/** Taken out of the URL at once, so a reload or bookmark doesn't repeat the note. */
 export function PasswordResetNotice() {
   const flagged = useSearchParams().get(PARAM) === DONE;
-  // Read once, so the note stays after the parameter leaves the URL.
   const [shown] = useState(flagged);
 
   useEffect(() => {

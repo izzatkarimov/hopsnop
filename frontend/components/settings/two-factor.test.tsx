@@ -133,7 +133,6 @@ describe("Turning two-factor login on", () => {
     const codes = await screen.findByRole("dialog", { name: "Recovery codes" });
     expect(codes).toHaveTextContent("Step 3 of 3");
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    // The password was kept for confirm, which needs it again.
     expect(requests("confirm").map((call) => call.body)).toEqual([{ password: PASSWORD, code: "123456" }]);
     expect(document.body.innerHTML).not.toContain("JBSW");
     expect(document.body.innerHTML).not.toContain(PASSWORD);

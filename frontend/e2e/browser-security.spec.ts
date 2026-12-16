@@ -16,7 +16,7 @@ test("pages carry a nonce CSP that every script follows, and nothing breaks it",
   const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
   expect(policy).toContain("script-src 'self' 'nonce-");
   expect(nonce).toBeTruthy();
-  // The browser hides the attribute; the property keeps it.
+  // The browser hides the nonce attribute, but the property keeps it.
   const nonces = await page.locator("script").evaluateAll((scripts) =>
     scripts.map((script) => (script as HTMLScriptElement).nonce),
   );
@@ -37,7 +37,6 @@ test("markup injected with an inline handler is blocked, and the block is report
   await page.goto("/");
   await expect(page.getByRole("tab", { name: "For you" })).toBeVisible();
 
-  // What a stored XSS would look like once it reached the DOM.
   await page.evaluate(() => {
     const injected = document.createElement("div");
     injected.innerHTML = '<img src="data:," onerror="window.injectedRan = true">';

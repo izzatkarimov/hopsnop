@@ -34,14 +34,12 @@ import { TwoFactorManageDialog, lowRecoveryCodesWarning } from "./two-factor-man
 import { TwoFactorSetupDialog } from "./two-factor-setup-dialog";
 import { otherSessions, useSessions } from "./use-sessions";
 
-/** Anything secret lives in the open dialog, and goes when it closes. */
 type OpenDialog =
   | { name: "profile" | "password" | "setup" | "manage" | "export" | "delete" }
   | { name: "codes"; codes: string[]; replaced: boolean };
 
 const SESSIONS_ENDED = "Your other sessions have been logged out.";
 
-/** The email is only in this state: it's gone when the page is left. */
 export function Settings() {
   const { updateUser, expireSession } = useAuth();
   const reducedMotion = useReducedMotion();
@@ -55,7 +53,6 @@ export function Settings() {
   const sessionsHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    // Set by the cleanup, so a stale request can't change the state.
     let ignore = false;
 
     getAccountSettings().then(
@@ -113,7 +110,6 @@ export function Settings() {
     updateUser({ avatarUrl });
   }
 
-  /** The backend has ended the other sessions. */
   function securityChanged(message: string) {
     setSecurityNotice(message);
     sessions.restart();
@@ -339,7 +335,6 @@ export function Settings() {
 }
 
 type TwoFactorRowProps = {
-  /** Null until known. */
   twoFactor: TwoFactorStatus | null;
   failed: boolean;
   onOpen: () => void;

@@ -22,7 +22,6 @@ export type AuthState =
   | { status: "error" };
 
 type AuthActions = {
-  /** Null once signed in; a challenge when the account also needs a code. */
   logIn: (credentials: LoginRequest) => Promise<{ challenge: string } | null>;
   logInWithCode: (challenge: string, code: string) => Promise<void>;
   logOut: () => Promise<void>;
@@ -35,12 +34,12 @@ type AuthContextValue = AuthState & AuthActions;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-/** UI state, not a security control: the backend checks every request's session. */
+/** UI state only, since the backend checks every request. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
-  // A check in flight during a login or logout must not overwrite the newer state.
+  // A check in flight during a login or logout must not overwrite newer state.
   const latestChange = useRef(0);
 
   useEffect(() => {
@@ -55,7 +54,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       (error: unknown) => {
         if (latestChange.current !== change) return;
-        // Not "signed out": the user may well have a session.
         console.error("Could not check the session.", error);
         setState({ status: "error" });
       },
@@ -88,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logOut();
     } catch (error) {
-      // Any other failure: the session may still be alive, so don't claim a logout.
+      // On any other failure the session may still be alive, so don't claim a logout.
       if (!(isApiError(error) && error.kind === "unauthenticated")) throw error;
     }
     latestChange.current++;
@@ -129,7 +127,6 @@ export function useAuth(): AuthContextValue {
   return value;
 }
 
-/** Only inside RequireAuth, which guarantees a user. */
 export function useCurrentUser(): User {
   const auth = useAuth();
   if (auth.status !== "authenticated") {

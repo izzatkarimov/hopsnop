@@ -1,10 +1,9 @@
 import { ApiError, apiRequest, isApiError } from "./api";
 import type { Post } from "./types";
 
-/** Counted after trimming; the backend remains the authority. */
 export const POST_MAX_LENGTH = 300;
 
-/** Unicode code points, as the backend counts: an emoji is one. */
+/** Unicode code points, as the backend counts them, so an emoji is one. */
 export function countCharacters(text: string): number {
   return Array.from(text).length;
 }
@@ -13,12 +12,10 @@ export type PostContentCheck = {
   content: string;
   remaining: number;
   isOverLimit: boolean;
-  /** The backend refuses this character. Pasted text can carry one. */
   hasNullCharacter: boolean;
   isValid: boolean;
 };
 
-/** Only a hint for the form: the backend checks again. */
 export function checkPostContent(text: string): PostContentCheck {
   const content = text.trim();
   const remaining = POST_MAX_LENGTH - countCharacters(content);
@@ -33,10 +30,8 @@ export function checkPostContent(text: string): PostContentCheck {
   };
 }
 
-/** Counted from creation, not moved by edits, as in the backend. */
 export const POST_EDIT_WINDOW_MINUTES = 60;
 
-/** By this device's clock, only to offer editing; the backend's clock counts. */
 export function isWithinEditWindow(
   post: Pick<Post, "createdAt">,
   now = Date.now(),
@@ -56,7 +51,6 @@ export type ContentSegment =
 
 const MENTION_PATTERN = /(@[A-Za-z0-9_]+)/;
 
-/** A mention starts the text or follows whitespace, so emails aren't mentions. */
 export function parsePostContent(content: string): ContentSegment[] {
   // split() with a capture group puts the mentions at odd indexes.
   const parts = content.split(MENTION_PATTERN);
@@ -79,8 +73,6 @@ export function parsePostContent(content: string): ContentSegment[] {
   return segments;
 }
 
-/* Types mirror app/schemas/post.py; the functions return the frontend's types. */
-
 export type PostAuthorResponse = {
   id: string;
   username: string;
@@ -94,7 +86,6 @@ export type PostResponse = {
   content: string;
   parent_post_id: string | null;
   created_at: string;
-  /** Equal to created_at for a post never edited. */
   updated_at: string;
   like_count: number;
   liked_by_me: boolean;
@@ -133,9 +124,7 @@ export type PostPage = {
 };
 
 export type PageOptions = {
-  /** Opaque: only ever passed back. */
   cursor?: string | null;
-  /** 1 to 50. The backend's default is 20. */
   limit?: number;
 };
 
@@ -172,7 +161,6 @@ function unexpected(what: string): ApiError {
   return new ApiError("server", null, `The server sent an unexpected ${what}.`);
 }
 
-/** Refused if anything is missing or mistyped: the UI never invents a default. */
 export function toPost(response: unknown): Post {
   if (!isRecord(response) || !isRecord(response.author)) {
     throw unexpected("post");
@@ -266,7 +254,6 @@ export async function createPost(
   );
 }
 
-/** The backend allows 60 minutes from creation; editing doesn't extend that. */
 export async function updatePost(
   postId: string,
   content: string,
@@ -281,7 +268,6 @@ export async function deletePost(postId: string): Promise<void> {
   await apiRequest<void>(postPath(postId), { method: "DELETE" });
 }
 
-/** Asking for what is already the case is not an error. */
 export async function setLike(
   postId: string,
   liked: boolean,
@@ -300,7 +286,6 @@ export async function setLike(
   return { liked: response.liked, likeCount: response.like_count };
 }
 
-/** Asking for what is already the case is not an error. */
 export async function setRepost(
   postId: string,
   reposted: boolean,
@@ -319,9 +304,7 @@ export async function setRepost(
   return { reposted: response.reposted, repostCount: response.repost_count };
 }
 
-/** One backend answer for every reason a post is unavailable; same here. */
 export async function getPost(postId: string): Promise<Post | null> {
-  // No post can have an id of another shape.
   if (!isPostId(postId)) return null;
 
   try {

@@ -20,7 +20,6 @@ test("the privacy notice is public, loads nothing from elsewhere, and registrati
   await expect(page.getByRole("region", { name: "How long it is kept" })).toContainText(
     "Backups are deleted before they are 7 days old, provided one runs every day.",
   );
-  // Signed out: the guest header, not the app's.
   await expect(page.getByRole("link", { name: "Sign up" })).toBeVisible();
 
   const direct = await page.goto("/privacy");

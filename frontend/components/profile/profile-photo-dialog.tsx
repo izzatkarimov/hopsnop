@@ -25,19 +25,16 @@ function pictureErrorFrom(error: unknown): string | null {
   if (error.kind === "forbidden") {
     return "Verify your email address before adding a picture.";
   }
-  // Not a picture it can read; its own words.
   if (error.kind === "validation") return error.fieldErrors.image ?? error.message;
   return null;
 }
 
 type ProfilePhotoDialogProps = {
   profile: Profile;
-  /** The photo is saved or removed on the server by then. */
   onSaved: (avatarUrl: string | null) => void;
   onClose: () => void;
 };
 
-/** Saves on its own, apart from the rest of the profile. */
 export function ProfilePhotoDialog({ profile, onSaved, onClose }: ProfilePhotoDialogProps) {
   const { expireSession } = useAuth();
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -46,17 +43,14 @@ export function ProfilePhotoDialog({ profile, onSaved, onClose }: ProfilePhotoDi
   const [pictureError, setPictureError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render, too late for a second click.
   const inFlight = useRef(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
-  // Disabled or replaced meanwhile; takes focus once it can.
   const focusPhotoNext = useRef(false);
   const messageId = useId();
   const confirmId = useId();
 
-  // Given back when replaced, saved or closed.
   const previewUrl = choice?.previewUrl ?? null;
   useEffect(() => {
     if (!previewUrl) return;
@@ -78,7 +72,6 @@ export function ProfilePhotoDialog({ profile, onSaved, onClose }: ProfilePhotoDi
     setPictureError(problem);
     setFormError(null);
     if (problem) return;
-    // Choosing moves on to the crop, where the input is another one.
     focusPhotoNext.current = true;
     setPicture(null);
     setChoice({ file, previewUrl: URL.createObjectURL(file) });
@@ -223,7 +216,6 @@ export function ProfilePhotoDialog({ profile, onSaved, onClose }: ProfilePhotoDi
       title="Profile photo"
       onClose={onClose}
       dismissible={!submitting}
-      // The same as the first step's, so the dialog isn't opened again.
       initialFocus={photoInputRef}
       footer={
         <>

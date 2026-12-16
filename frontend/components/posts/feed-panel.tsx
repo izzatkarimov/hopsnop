@@ -14,7 +14,6 @@ type FeedPanelProps = {
   errorTitle?: string;
 };
 
-/** The rows only: the caller puts them in a tile. */
 export function FeedPanel({
   feed,
   handlers,

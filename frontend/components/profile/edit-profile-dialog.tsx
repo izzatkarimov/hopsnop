@@ -43,7 +43,7 @@ function validate(values: Values): FieldErrors {
   return errors;
 }
 
-/** PATCH changes exactly what it's sent; an emptied bio is sent as null to clear it. */
+/** An emptied bio is sent as null, which clears it. */
 function changesFrom(profile: Profile, values: Values): UpdateProfileRequest {
   const changes: UpdateProfileRequest = {};
   const displayName = values.displayName.trim();
@@ -95,9 +95,7 @@ export function EditProfileDialog({
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
-  // Already saved: closing doesn't take it back.
   const [photoChange, setPhotoChange] = useState<"saved" | "removed" | null>(null);
-  // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
@@ -159,7 +157,6 @@ export function EditProfileDialog({
 
     const changes = changesFrom(profile, values);
     if (Object.keys(changes).length === 0) {
-      // The backend rejects an empty update.
       onClose();
       return;
     }
@@ -299,7 +296,7 @@ export function EditProfileDialog({
         </div>
       </Dialog>
 
-      {/* Beside it, not inside: its keys must not reach the dialog below. */}
+      {/* Beside it rather than inside, so its keys don't reach the dialog below. */}
       {photoOpen && (
         <ProfilePhotoDialog
           profile={profile}

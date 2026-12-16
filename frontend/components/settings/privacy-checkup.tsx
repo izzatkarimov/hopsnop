@@ -11,7 +11,6 @@ type PrivacyCheckupProps = {
   onSetUpTwoFactor: () => void;
 };
 
-/** In the right panel, from what the page has loaded; nothing is guessed. */
 export function PrivacyCheckup({
   twoFactorOn,
   otherSessions,

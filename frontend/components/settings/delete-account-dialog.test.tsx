@@ -5,7 +5,6 @@ import { authState } from "@/test/render";
 import { TWO_FACTOR_ON, renderSettings } from "@/test/settings";
 import { fill } from "@/test/user";
 
-// RequireAuth uses the App Router, which only exists in a running Next.js app.
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 

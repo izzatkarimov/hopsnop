@@ -7,7 +7,6 @@ import { RailSlotProvider } from "./rail-slot";
 import { RightRail } from "./right-rail";
 import { Sidebar } from "./sidebar";
 
-/** Shows the signed-in user, so render it only for one. */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <NavigationHistoryProvider>
@@ -25,7 +24,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <div className="flex min-w-0 flex-1 flex-col">
               <MobileHeader />
-              {/* The bottom padding keeps content clear of the floating phone nav. */}
               <main
                 id="main-content"
                 className="flex min-w-0 flex-1 justify-center px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-0 sm:pb-0"

@@ -8,7 +8,6 @@ type SliderProps = {
   max: number;
   step: number;
   value: number;
-  /** What assistive technology reads, e.g. "150%". */
   valueText: string;
   onChange: (value: number) => void;
   disabled?: boolean;

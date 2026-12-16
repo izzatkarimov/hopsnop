@@ -9,9 +9,7 @@ export type Segment<T extends string> = {
 };
 
 type SegmentedControlProps<T extends string> = {
-  /** Names the group for assistive technology. */
   label: string;
-  /** Prefix of the tab and panel ids; see segmentTabId and segmentPanelId. */
   idPrefix: string;
   segments: readonly Segment<T>[];
   value: T;
@@ -26,7 +24,6 @@ export function segmentPanelId(idPrefix: string, id: string): string {
   return `${idPrefix}-panel-${id}`;
 }
 
-/** The WAI-ARIA tabs pattern: the caller renders the selected segment's panel. */
 export function SegmentedControl<T extends string>({
   label,
   idPrefix,
@@ -70,7 +67,6 @@ export function SegmentedControl<T extends string>({
             role="tab"
             id={segmentTabId(idPrefix, segment.id)}
             aria-selected={selected}
-            // Only the selected segment's panel is rendered.
             aria-controls={selected ? segmentPanelId(idPrefix, segment.id) : undefined}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(segment.id)}

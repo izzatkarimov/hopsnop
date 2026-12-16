@@ -17,7 +17,6 @@ const reply2 = post(12, viewerAuthor, { content: "Second reply", parent_post_id:
 function thread(postResponse: object, replies: object = page([reply1, reply2])) {
   api.on("GET", `/posts/${postId(1)}`, json(200, postResponse));
   api.on("GET", `/posts/${postId(1)}/replies`, json(200, replies));
-  // Asked only with a session, for the Follow button next to the author.
   api.on("GET", `/users/${alice.username}/follow-status`, json(200, { following: false }));
 }
 

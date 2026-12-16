@@ -1,5 +1,3 @@
-/* Holds the hand-written API types to lib/api-schema.d.ts at compile time. */
-
 import type { components } from "./api-schema";
 import type * as auth from "./auth";
 import type * as exporting from "./export";

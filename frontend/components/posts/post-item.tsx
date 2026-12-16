@@ -22,9 +22,7 @@ type PostItemProps = {
   post: Post;
   handlers: PostHandlers;
   replyHref?: string;
-  /** "detail": the post's own page, larger, with its full time and counts. */
   layout?: "row" | "detail";
-  /** Next to the author, e.g. a follow button. */
   authorAction?: ReactNode;
 };
 
@@ -45,7 +43,6 @@ export function PostItem({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
-  // A ref: `deleting` only changes on the next render.
   const deleteInFlight = useRef(false);
 
   useEffect(() => {
@@ -60,7 +57,6 @@ export function PostItem({
     deleteInFlight.current = true;
     setDeleting(true);
     setDeleteError(null);
-    // Resolves with null once the post is gone, and this with it.
     const error = await handlers.onDelete(post.id);
     deleteInFlight.current = false;
     setDeleting(false);
@@ -103,7 +99,7 @@ export function PostItem({
   );
 
   const avatar = (
-    // Pointer only: keyboard and screen readers reach the profile by name.
+    // For pointers only, as keyboard and screen readers reach the profile by name.
     <Link
       href={profileHref(author.username)}
       tabIndex={-1}
@@ -249,7 +245,6 @@ export function PostItem({
         </div>
 
         {post.parentPostId && (
-          // Whether it still exists is found out by going there.
           <Link
             href={postHref(post.parentPostId)}
             className="inline-flex items-center gap-1 self-start text-meta font-medium text-muted hover:underline"

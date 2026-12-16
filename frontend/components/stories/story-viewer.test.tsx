@@ -78,7 +78,6 @@ function neighbour(side: "previous" | "next") {
   return screen.getByTestId(`story-${side}-author`);
 }
 
-/** Through the ⋯ menu, which only one's own stories have. */
 async function askToDelete(user: ReturnType<typeof userEvent.setup>) {
   await user.click(button("Story options"));
   const menu = within(viewer()).getByRole("menu", { name: "Story options" });

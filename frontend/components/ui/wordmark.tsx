@@ -14,7 +14,6 @@ const LETTERS = [
 ];
 
 type WordmarkProps = {
-  /** Only the mark, from 640px until the sidebar is wide enough for the name. */
   compactOnTablet?: boolean;
 };
 
@@ -56,7 +55,6 @@ export function Wordmark({ compactOnTablet = false }: WordmarkProps) {
   );
 }
 
-/** The mark alone, e.g. while the app loads. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg

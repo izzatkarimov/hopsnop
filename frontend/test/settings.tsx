@@ -34,14 +34,11 @@ export const another = session(3);
 
 type SetupOptions = {
   account?: Partial<MyProfileResponse>;
-  /** Instead of `account`. */
   accountReplies?: Reply[];
-  /** One list per request. */
   sessions?: SessionResponse[][];
   sessionsReplies?: Reply[];
 };
 
-/** The whole page, with the panel its card goes to. */
 export async function renderSettings({
   account,
   accountReplies,
@@ -66,7 +63,6 @@ export async function renderSettings({
   return { ...result, user: userEvent.setup() };
 }
 
-/** jsdom can't download: what would have been, and from which address. */
 export function fakeDownloads() {
   const downloads: { name: string; href: string }[] = [];
   URL.createObjectURL = vi.fn(() => "blob:http://localhost/file");

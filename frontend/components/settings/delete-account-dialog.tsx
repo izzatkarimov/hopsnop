@@ -29,13 +29,11 @@ const ERASED = [
 ];
 
 type DeleteAccountDialogProps = {
-  /** Then a code is asked for as well. */
   twoFactorOn: boolean;
   onDownloadFirst: () => void;
   onClose: () => void;
 };
 
-/** What it says happens is what the backend does (app/services/erasure.py). */
 export function DeleteAccountDialog({
   twoFactorOn,
   onDownloadFirst,
@@ -46,7 +44,6 @@ export function DeleteAccountDialog({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render.
   const inFlight = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const stepUp = useStepUpCode(twoFactorOn);
@@ -77,7 +74,6 @@ export function DeleteAccountDialog({
     inFlight.current = true;
     setSubmitting(true);
     try {
-      // Sent exactly as typed.
       await deleteAccount(password, stepUp.sent());
     } catch (error) {
       inFlight.current = false;
@@ -100,7 +96,6 @@ export function DeleteAccountDialog({
       return;
     }
 
-    // Account gone, cookie cleared by the backend; RequireAuth leads on from here.
     setPassword("");
     expireSession();
   }
@@ -129,7 +124,7 @@ export function DeleteAccountDialog({
         </>
       }
     >
-      {/* method="post": before JS loads, GET would put the password in the URL. */}
+      {/* method="post", or before JS loads a GET would put the password in the URL. */}
       <form
         id={formId}
         method="post"

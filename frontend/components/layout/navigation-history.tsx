@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 
 const NavigatedContext = createContext(false);
 
-/** Whether this tab has moved between pages here, so Back stays on the site. */
 export function NavigationHistoryProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [history, setHistory] = useState({ first: pathname, navigated: false });

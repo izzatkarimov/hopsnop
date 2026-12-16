@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isActivePath, navItems } from "./nav-items";
 
-/** Icons only from 640px, with names from 1024px. */
 export function PrimaryNav() {
   const pathname = usePathname();
 

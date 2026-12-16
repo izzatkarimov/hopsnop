@@ -23,7 +23,6 @@ export function ForgotPasswordForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
-  // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -75,7 +74,6 @@ export function ForgotPasswordForm() {
 
         {formError && <Notice tone="error">{formError}</Notice>}
         {sent && (
-          // Same answer whether or not an account exists, or a link was just sent.
           <Notice tone="info">
             If that address belongs to an account, we&apos;ve emailed it a link
             to reset your password. The link expires after a short time.

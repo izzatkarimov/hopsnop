@@ -1,10 +1,7 @@
 import { ApiError, apiDownload } from "./api";
 
-/* Handed on as it arrived; only checked to be a ZIP, never unpacked or stored. */
-
 export type ExportRequest = {
   password: string;
-  /** Only with two-factor login on. */
   code?: string;
 };
 
@@ -13,10 +10,8 @@ export type AccountExportFile = {
   filename: string;
 };
 
-/** For an answer whose name the page can't read. */
 const FALLBACK_FILENAME = "hopsnop-export.zip";
 
-/** Every ZIP file that holds anything begins with these four bytes. */
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 
 async function isZip(blob: Blob): Promise<boolean> {
@@ -24,7 +19,6 @@ async function isZip(blob: Blob): Promise<boolean> {
   return ZIP_SIGNATURE.every((byte, index) => start[index] === byte);
 }
 
-/** Can be "rate_limited" as well as "bad_request" for a wrong password. */
 export async function downloadAccountExport(
   password: string,
   code?: string,

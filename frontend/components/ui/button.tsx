@@ -12,7 +12,7 @@ export type ButtonVariant =
   | "danger-ghost";
 export type ButtonSize = "md" | "lg";
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 
 const baseClass =
   "inline-flex shrink-0 select-none items-center justify-center gap-2 rounded-full text-control font-semibold whitespace-nowrap focus-ring motion-safe:transition disabled:cursor-not-allowed disabled:opacity-50";
@@ -37,11 +37,9 @@ export const buttonSizes: Record<ButtonSize, string> = {
 type ButtonStyle = {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Leading, decorative. */
   icon?: ReactNode;
 };
 
-/** For something that only looks like a button, e.g. a file input's label. */
 export function buttonClass(
   variant: ButtonVariant,
   size: ButtonSize,
@@ -54,7 +52,6 @@ export function buttonClass(
 
 type ButtonProps = ComponentProps<"button"> & ButtonStyle;
 
-/** type="button" unless told otherwise, so it never submits a form by accident. */
 export function Button({
   variant = "secondary",
   size = "md",

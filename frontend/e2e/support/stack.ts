@@ -7,11 +7,7 @@ import { join } from "node:path";
 import { database, databaseUrl } from "./database";
 import { API_PORT, API_URL, BACKEND_DIR, FRONTEND_DIR, FRONTEND_URL, PYTHON, onlyThese } from "./env";
 
-/**
- * A throwaway database and API for one run. The API starts in an empty folder with
- * only the variables below: no .env is in reach, and without RESEND_API_KEY it only
- * logs its emails, which is where the tests read their links.
- */
+/** The API runs in an empty folder with only these variables, away from any .env. */
 export default async function globalSetup(): Promise<() => Promise<void>> {
   assertBuiltForThisSuite();
   await assertPortFree();
@@ -29,7 +25,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     DATABASE_URL: databaseUrl(name),
     FRONTEND_URL,
     IMAGE_STORAGE_PATH: join(work, "media"),
-    // Every request comes from 127.0.0.1; per-account limits stay as they are.
+    // Every request comes from 127.0.0.1, so only the per-address limits are raised.
     REGISTRATIONS_PER_IP: "1000",
     TOKEN_REDEMPTIONS_PER_IP: "1000",
   });
@@ -43,7 +39,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       if (api.exitCode === null) api.kill("SIGKILL");
     }
     database("drop", name);
-    // Kept with the report, for a failure.
     if (existsSync(log)) {
       mkdirSync(join(FRONTEND_DIR, "test-results"), { recursive: true });
       copyFileSync(log, join(FRONTEND_DIR, "test-results", "api.log"));
@@ -99,7 +94,7 @@ async function assertPortFree() {
   throw new Error(`Something already answers on ${API_URL}; stop it first.`);
 }
 
-/** NEXT_PUBLIC_API_URL is built into the pages: an ordinary build talks to another API. */
+/** NEXT_PUBLIC_API_URL is built in, so an ordinary build talks to another API. */
 function assertBuiltForThisSuite() {
   const chunks = join(FRONTEND_DIR, ".next", "static", "chunks");
   const built =

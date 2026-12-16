@@ -21,7 +21,6 @@ const VALID = {
 };
 
 function setup() {
-  // Registering needs no session, so no AuthProvider either.
   render(<RegisterForm />);
   return {
     user: userEvent.setup(),

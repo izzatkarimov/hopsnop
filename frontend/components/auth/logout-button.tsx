@@ -21,7 +21,6 @@ export function LogoutButton({ variant }: LogoutButtonProps) {
     try {
       await logOut();
     } catch {
-      // The session may still be alive, so the user stays signed in and is told.
       setFailed(true);
       setPending(false);
     }
@@ -37,7 +36,6 @@ export function LogoutButton({ variant }: LogoutButtonProps) {
           onClick={handleClick}
           disabled={pending}
         />
-        {/* A full line of its own in the wrapping row it sits in. */}
         {failed && (
           <p role="alert" className="basis-full text-center text-meta font-medium text-danger lg:text-left">
             Couldn&apos;t log out. Try again.

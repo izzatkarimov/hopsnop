@@ -9,10 +9,9 @@ type TwoFactorCodeFieldProps = {
   ref?: Ref<HTMLInputElement>;
 };
 
-/** A code from the authenticator app, or a recovery code: login and confirming it's you. */
 export function TwoFactorCodeField({ name, value, error, onChange, ref }: TwoFactorCodeFieldProps) {
   return (
-    // No inputMode: a numeric keypad couldn't type a recovery code.
+    // A numeric keypad couldn't type a recovery code, so there is no inputMode.
     <Field
       ref={ref}
       label="Code"

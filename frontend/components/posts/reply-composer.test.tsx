@@ -28,7 +28,7 @@ async function setup() {
 
 const postRequests = () => api.calls("POST", "/posts");
 
-/** Browsers keep this space; dom-accessibility-api, which jest-dom uses, drops it. */
+/** Browsers keep this space, but jest-dom's dom-accessibility-api drops it. */
 function remaining(count: number) {
   return new RegExp(`^${count} ?characters remaining$`);
 }

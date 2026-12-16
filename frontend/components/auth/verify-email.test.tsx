@@ -19,7 +19,6 @@ const verifyRequests = () => api.calls("POST", "/auth/verify-email");
 function openLink() {
   nav.params = new URLSearchParams({ token: TOKEN });
   const replaceState = vi.spyOn(window.history, "replaceState");
-  // StrictMode runs effects twice, as development does.
   render(
     <StrictMode>
       <VerifyEmail />

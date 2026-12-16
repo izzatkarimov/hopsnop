@@ -13,9 +13,7 @@ type SessionsState =
 
 export type Sessions = {
   state: SessionsState;
-  /** Shows the list as loading, e.g. once the backend has ended other sessions. */
   restart: () => void;
-  /** Keeps what is shown until the new list arrives. */
   refresh: () => void;
   keep: (keep: (session: Session) => boolean) => void;
 };
@@ -26,7 +24,6 @@ export function useSessions(): Sessions {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    // Set by the cleanup, so a stale request can't change the state.
     let ignore = false;
 
     listSessions().then(
@@ -39,7 +36,6 @@ export function useSessions(): Sessions {
           expireSession();
           return;
         }
-        // A failed refresh keeps the list: it already leaves out what was logged out.
         setState((current) =>
           current.status === "ready"
             ? current
@@ -71,7 +67,6 @@ export function useSessions(): Sessions {
   return { state, restart, refresh, keep };
 }
 
-/** Null until the list is known. */
 export function otherSessions({ state }: Sessions): number | null {
   if (state.status !== "ready") return null;
   return state.sessions.filter((session) => !session.isCurrent).length;

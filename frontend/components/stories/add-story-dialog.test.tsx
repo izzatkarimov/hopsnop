@@ -62,7 +62,6 @@ function dropZone() {
   return screen.getByTestId("photo-drop-zone");
 }
 
-/** Chooses a photo and goes on to the caption. */
 async function toDetails(user: User, dialog: HTMLElement, file = image()) {
   await user.upload(choosePhoto(dialog), file);
   await user.click(nextButton(dialog));

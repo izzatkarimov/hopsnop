@@ -1,12 +1,9 @@
 import { fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
 
-/* jsdom has no canvas and loads no pictures: just enough to see what would be drawn. */
-
 export type Drawing = { source: CanvasImageSource; args: number[]; width: number; height: number };
 
 type FakeCanvasOptions = {
-  /** What a canvas gives back for a pixel; by default what was drawn. */
   pixel?: (drawn: number[]) => number[];
   blob?: Blob | null;
 };

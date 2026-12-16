@@ -10,7 +10,6 @@ type AuthSwitchProps = {
   guest: ReactNode;
 };
 
-/** Never redirects; when the session can't be checked, asks the user to retry. */
 export function AuthSwitch({ authenticated, guest }: AuthSwitchProps) {
   const { status } = useAuth();
 

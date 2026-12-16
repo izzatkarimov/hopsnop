@@ -52,7 +52,7 @@ async function openDialog() {
 
 const postRequests = () => api.calls("POST", "/posts");
 
-/** Browsers keep this space; dom-accessibility-api, which jest-dom uses, drops it. */
+/** Browsers keep this space, but jest-dom's dom-accessibility-api drops it. */
 function remaining(count: number) {
   return new RegExp(`^${count} ?characters remaining$`);
 }
@@ -252,7 +252,6 @@ describe("New post dialog: posting", () => {
 });
 
 describe("New post dialog: after posting elsewhere", () => {
-  /** Another page with the New post button, until the router goes Home. */
   function Pages() {
     const [home, setHome] = useState(false);
     useEffect(() => {

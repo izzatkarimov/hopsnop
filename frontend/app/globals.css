@@ -1,9 +1,7 @@
 @import "tailwindcss";
 
-/* Landscape phones and low windows, where the sidebar tightens to keep Log out in view. */
 @custom-variant short (@media (max-height: 30rem));
 
-/* The palette. A light theme would redefine these values under its own selector. */
 :root {
   color-scheme: dark;
 
@@ -16,11 +14,8 @@
   --raised-bottom: #2a2727;
   --glass: rgb(42 39 39 / 0.72);
   --scrim: rgb(10 9 9 / 0.64);
-  /* Behind the story viewer: darker, so the picture stands out. */
   --scrim-viewer: rgb(10 9 9 / 0.86);
-  /* Borders and hairlines, used at 4 to 12%. */
   --edge: #ffffff;
-  /* Top-edge highlights and button gloss. */
   --highlight: #ffffff;
 
   --fg: #f4efef;
@@ -37,9 +32,7 @@
   --danger-solid: #c93a3f;
 
   --popover-top: #262323;
-  /* The middle of the two gradients below; used nowhere else. */
   --violet: #8b5cf6;
-  /* An unseen story. */
   --story-ring: linear-gradient(135deg, var(--accent) 0%, var(--violet) 55%, var(--like) 100%);
   --profile-cover: linear-gradient(
     to bottom right,
@@ -76,7 +69,6 @@
   --color-danger-solid: var(--danger-solid);
   --color-popover-top: var(--popover-top);
 
-  /* The faces are declared in app/fonts, the fallbacks at the end of this file. */
   --font-sans:
     "Bricolage Grotesque", "Bricolage Grotesque Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, monospace;
@@ -117,7 +109,6 @@
   --breakpoint-wide: 68.75rem;
   --container-main: 40rem;
 
-  /* The 5 seconds a story is shown. */
   --animate-story-progress: story-progress 5s linear forwards;
 
   @keyframes story-progress {
@@ -130,7 +121,6 @@
   }
 }
 
-/* Surfaces. Borders are inset rings, so they never change an element's size. */
 
 @utility surface-shell {
   @apply bg-linear-to-b from-shell-top to-shell-bottom shadow-shell inset-ring inset-ring-edge/6 inset-shadow-[0_1px_0] inset-shadow-highlight/6;
@@ -166,7 +156,6 @@
   }
 }
 
-/* A 2×2 dot every 4px, drawn without an image. */
 @utility dot-grid {
   background-image: conic-gradient(
     color-mix(in oklab, var(--color-edge) 5.5%, transparent) 25%,
@@ -175,7 +164,6 @@
   background-size: 4px 4px;
 }
 
-/* The band above a profile: the same for everyone, drawn without an image. */
 @utility profile-cover {
   background-color: var(--color-tile);
   background-image:
@@ -185,7 +173,6 @@
   background-size: auto, 4px 4px, auto;
 }
 
-/* A native range input; --slider-value is its position, 0 to 1. */
 @utility slider {
   appearance: none;
   height: 1.25rem;
@@ -235,12 +222,10 @@
   }
 }
 
-/* Menus and other panels floating over the page. */
 @utility surface-popover {
   @apply bg-linear-to-b from-popover-top to-tile shadow-popover inset-ring inset-ring-edge/8 inset-shadow-[0_1px_0] inset-shadow-highlight/8;
 }
 
-/* The story viewer's backdrop, replacing the one every dialog has. */
 @utility viewer-backdrop {
   &::backdrop {
     background-color: var(--scrim-viewer);
@@ -248,7 +233,6 @@
   }
 }
 
-/* A faint accent light along a tile's top edge. */
 @utility glow-top {
   background-image: radial-gradient(
     ellipse 45% 30% at 50% 0,
@@ -257,7 +241,6 @@
   );
 }
 
-/* The same in green, behind the privacy checkup's title. */
 @utility glow-success {
   background-image: radial-gradient(
     ellipse 60% 5rem at 50% 0,
@@ -279,7 +262,6 @@
     scrollbar-gutter: stable;
   }
 
-  /* Nothing behind an open modal scrolls. */
   html:has(dialog:modal) {
     overflow: hidden;
   }
@@ -299,7 +281,6 @@
     backdrop-filter: blur(6px);
   }
 
-  /* Keeps autofilled fields dark instead of the browser's own colours. */
   input:-webkit-autofill {
     -webkit-text-fill-color: var(--fg);
     caret-color: var(--fg);
@@ -307,8 +288,7 @@
   }
 }
 
-/* Arial sized to each font's metrics while it loads: the values next/font/google
-   derived from Next's metrics for these fonts. */
+/* Arial sized to each font's metrics, as next/font/google computes them. */
 @font-face {
   font-family: "Bricolage Grotesque Fallback";
   src: local("Arial");

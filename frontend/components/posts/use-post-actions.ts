@@ -6,7 +6,6 @@ import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import * as postsApi from "@/lib/posts";
 import type { Post } from "@/lib/types";
 
-/** A post can be in several of these at once. */
 export type PostContainer = {
   posts: Post[];
   updatePosts: (change: (posts: Post[]) => Post[]) => void;
@@ -27,7 +26,6 @@ export type PostHandlers = {
   onToggleLike: (postId: string) => void;
   onToggleRepost: (postId: string) => void;
   onEdit: (postId: string, content: string) => Promise<EditResult>;
-  /** Resolves with why the post could not be deleted, or null if it is gone. */
   onDelete: (postId: string) => Promise<string | null>;
 };
 
@@ -45,7 +43,6 @@ function interactionErrorMessage(kind: "like" | "repost", error: unknown) {
   return unexpectedErrorMessage(error);
 }
 
-/** What is shown afterwards is what the API answered, in every container. */
 export function usePostActions(containers: PostContainer[]): PostActions {
   const auth = useAuth();
   const { expireSession } = auth;
@@ -53,9 +50,7 @@ export function usePostActions(containers: PostContainer[]): PostActions {
 
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
-  // Refused for age. This device's clock may disagree; the backend's counts.
   const [editClosed, setEditClosed] = useState<ReadonlySet<string>>(new Set());
-  // As "like:<post id>". A ref: a second click can beat React's render.
   const inFlight = useRef(new Set<string>());
 
   function findPost(postId: string): Post | undefined {
@@ -100,7 +95,6 @@ export function usePostActions(containers: PostContainer[]): PostActions {
     return isApiError(error) && error.kind === "not_found";
   }
 
-  /** One request per post and kind, so no answer can arrive after a newer action. */
   async function toggle(
     kind: "like" | "repost",
     postId: string,
@@ -127,7 +121,6 @@ export function usePostActions(containers: PostContainer[]): PostActions {
     } catch (error) {
       show(before.active, before.count);
       if (isUnauthenticated(error)) {
-        // The session is gone; a public page goes on as for a signed-out visitor.
         expireSession();
       } else if (isNotFound(error)) {
         removePost(postId, "A post was removed because it is no longer available.");
@@ -176,7 +169,6 @@ export function usePostActions(containers: PostContainer[]): PostActions {
     setNotice(null);
     try {
       const saved = await postsApi.updatePost(postId, content);
-      // The whole post as the backend has it, not only the text.
       updatePost(postId, () => saved);
       return { saved: true };
     } catch (error) {
@@ -231,7 +223,6 @@ export function usePostActions(containers: PostContainer[]): PostActions {
         return null;
       }
       if (isNotFound(error)) {
-        // Already gone, which is what was asked for.
         removePost(postId, GONE);
         return null;
       }

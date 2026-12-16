@@ -1,6 +1,6 @@
 import { parsePostContent } from "@/lib/posts";
 
-/** Untrusted: only ever rendered as React text nodes, never as HTML. */
+/** Untrusted, so only ever rendered as React text nodes, never as HTML. */
 export function PostContent({ content }: { content: string }) {
   const segments = parsePostContent(content);
 

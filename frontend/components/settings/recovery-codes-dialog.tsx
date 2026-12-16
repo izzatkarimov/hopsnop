@@ -15,9 +15,7 @@ export const RECOVERY_CODES_FILENAME = "hopsnop-recovery-codes.txt";
 
 type RecoveryCodesDialogProps = {
   codes: string[];
-  /** A new set for an account that had two-factor login on already. */
   replaced: boolean;
-  /** The codes go with this dialog; the backend keeps only their hashes. */
   onClose: () => void;
 };
 
@@ -64,7 +62,6 @@ export function RecoveryCodesDialog({ codes, replaced, onClose }: RecoveryCodesD
       ...codes,
       "",
     ].join("\n");
-    // Made here and saved straight to disk; nothing is sent anywhere.
     saveFile(new Blob([text], { type: "text/plain;charset=utf-8" }), RECOVERY_CODES_FILENAME);
   }
 
@@ -83,7 +80,6 @@ export function RecoveryCodesDialog({ codes, replaced, onClose }: RecoveryCodesD
       title="Recovery codes"
       onClose={requestClose}
       size="form"
-      // No Cancel: the codes are already in use.
       headerStart={false}
       headerEnd={!replaced && "Step 3 of 3"}
       footer={
@@ -135,7 +131,7 @@ export function RecoveryCodesDialog({ codes, replaced, onClose }: RecoveryCodesD
           </div>
         </div>
 
-        {/* translate="no": page translation would send them to a third party. */}
+        {/* translate="no", or page translation would send them to a third party. */}
         <div className="rounded-field surface-well p-4">
           <ol
             translate="no"

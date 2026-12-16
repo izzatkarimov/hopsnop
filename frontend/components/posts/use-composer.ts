@@ -6,7 +6,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { isApiError, unexpectedErrorMessage } from "@/lib/api";
 import { checkPostContent } from "@/lib/posts";
 
-/** The remaining count shows from here on, as the limit nears. */
 export const COUNTER_THRESHOLD = 20;
 
 export function publishErrorMessage(error: unknown): string {
@@ -21,7 +20,6 @@ export function publishErrorMessage(error: unknown): string {
       return "You're not allowed to post right now.";
     }
     if (error.kind === "not_found") {
-      // Only a reply can get this answer: what it answers is gone.
       return "This post is no longer available, so it can't be replied to.";
     }
   }
@@ -30,18 +28,15 @@ export function publishErrorMessage(error: unknown): string {
 
 type ComposerOptions = {
   onSubmit: (content: string) => Promise<void>;
-  /** Said once the backend has the text. */
   published: string;
 };
 
-/** Text, checks and sending, shared by the new post dialog and the reply box. */
 export function useComposer({ onSubmit, published }: ComposerOptions) {
   const { expireSession } = useAuth();
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
   const check = checkPostContent(text);
 
@@ -61,12 +56,10 @@ export function useComposer({ onSubmit, published }: ComposerOptions) {
     setStatus("");
     try {
       await onSubmit(check.content);
-      // Only now: the text is kept until the backend has the post.
       setText("");
       setStatus(published);
     } catch (error) {
       if (isApiError(error) && error.kind === "unauthenticated") {
-        // The session is gone; a public page goes on as for a signed-out visitor.
         expireSession();
         return;
       }
@@ -97,7 +90,6 @@ export function useComposer({ onSubmit, published }: ComposerOptions) {
   };
 }
 
-/** Grows the textarea with its text, up to its CSS max-height. */
 export function useAutosize(ref: RefObject<HTMLTextAreaElement | null>, value: string) {
   useLayoutEffect(() => {
     const textarea = ref.current;

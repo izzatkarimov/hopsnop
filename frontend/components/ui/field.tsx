@@ -4,22 +4,17 @@ import type { ComponentProps, ReactNode } from "react";
 type FieldOwnProps = {
   label: string;
   hint?: string;
-  /** Replaces the hint, marks the control invalid and is linked to it. */
   error?: string | null;
-  /** Next to the label, e.g. a link. */
   labelAction?: ReactNode;
-  /** Next to the label and linked to the control, e.g. "72/160". */
   counter?: string;
-  /** Kept for assistive technology only. */
   labelHidden?: boolean;
 };
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 
 const boxClass =
   "flex w-full items-center gap-3 bg-well px-4 inset-ring inset-shadow-well motion-safe:transition-shadow";
 
-// The ring follows the text control only, not a button beside it.
 const boxStateClass = {
   input: {
     valid: "inset-ring-edge/6 has-[input:focus-visible]:inset-ring-ink/72 has-[input:focus-visible]:ring-4 has-[input:focus-visible]:ring-accent/40",
@@ -81,11 +76,8 @@ function useField({ label, hint, error, labelAction, counter, labelHidden }: Fie
 
 type FieldProps = Omit<ComponentProps<"input">, "id" | "className" | "prefix"> &
   FieldOwnProps & {
-    /** Before the text, e.g. an icon or "@"; hidden from assistive technology. */
     prefix?: ReactNode;
-    /** After the text, e.g. a button. */
     trailing?: ReactNode;
-    /** "code": larger, centred text for one-time codes. */
     appearance?: "default" | "code" | "pill";
   };
 

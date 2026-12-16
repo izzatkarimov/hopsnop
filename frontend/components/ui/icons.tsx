@@ -1,7 +1,5 @@
 import type { SVGProps } from "react";
 
-/* Decorative: the surrounding control provides the accessible name. */
-
 export type IconProps = Omit<SVGProps<SVGSVGElement>, "width" | "height"> & {
   size?: number;
 };
@@ -14,7 +12,6 @@ export function Icon({ size = 20, children, ...props }: IconProps) {
       height={size}
       fill="none"
       stroke="currentColor"
-      // Drawn 2px wide from 20px up and 1.5px below, at any size.
       strokeWidth={((size >= 20 ? 2 : 1.5) * 24) / size}
       strokeLinecap="round"
       strokeLinejoin="round"

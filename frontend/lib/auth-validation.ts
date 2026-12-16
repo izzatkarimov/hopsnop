@@ -1,9 +1,8 @@
 import { countCharacters } from "./posts";
 
-/* A convenience mirroring app/schemas/auth.py; the backend's answer counts. */
+/* Mirrors app/schemas/auth.py, but the backend's answer is what counts. */
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,30}$/;
-// Deliberately loose: something@something.something, no spaces.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const DISPLAY_NAME_MAX_LENGTH = 50;
@@ -11,7 +10,6 @@ export const EMAIL_MAX_LENGTH = 255;
 /** The backend's default, which a deployment can set from 8 to 128. */
 export const PASSWORD_MIN_LENGTH = 15;
 export const PASSWORD_MAX_LENGTH = 128;
-/** What the backend refuses besides length; its list of common passwords stays there. */
 export const PASSWORD_ADVICE = "Not a common password, your username or your email.";
 
 export function isUsername(value: string): boolean {
@@ -45,10 +43,8 @@ export function validateEmail(value: string): string | null {
   return null;
 }
 
-/** The backend's limit on a code as sent, spaces and dashes included. */
 export const TWO_FACTOR_CODE_MAX_LENGTH = 32;
 const APP_CODE_PATTERN = /^[0-9]{6}$/;
-// Shape only: the backend alone knows which letters its codes use.
 const RECOVERY_CODE_PATTERN = /^[0-9A-Z]{16}$/;
 
 /** As tidied() in app/core/two_factor.py tidies it. */
@@ -78,7 +74,6 @@ export function validateAppOrRecoveryCode(value: string): string | null {
   return null;
 }
 
-/** Checked exactly as typed; never trimmed. */
 export function validateNewPassword(value: string): string | null {
   const length = countCharacters(value);
   if (length === 0) return "Choose a password.";

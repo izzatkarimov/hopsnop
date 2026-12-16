@@ -36,11 +36,9 @@ function pictureErrorFrom(error: ApiError): string {
   if (error.kind === "forbidden") {
     return "Verify your email address before adding a story.";
   }
-  // 422: not a picture the backend can use. Its own words.
   return error.fieldErrors.image ?? error.message;
 }
 
-/** Both true of every story: the backend redraws the picture and keeps it for 24 hours. */
 function StoryFacts() {
   return (
     <ul className="flex flex-col gap-3 text-body text-secondary">
@@ -61,7 +59,6 @@ type AddStoryDialogProps = {
   onClose: () => void;
 };
 
-/** Two steps: choose a photo, then add a caption and share it. */
 export function AddStoryDialog({ onPublished, onClose }: AddStoryDialogProps) {
   const { expireSession } = useAuth();
   const viewer = useCurrentUser();
@@ -75,15 +72,12 @@ export function AddStoryDialog({ onPublished, onClose }: AddStoryDialogProps) {
   const [captionError, setCaptionError] = useState<string | null>(null);
   const [formError, setFormError] = useState<{ message: string; retry: boolean } | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref, so a second submit is stopped before React renders the first.
   const inFlight = useRef(false);
   const focusStep = useRef(false);
-  // Disabled while sending; takes focus once enabled again.
   const focusPhotoNext = useRef(false);
   const formId = useId();
   const pictureMessageId = useId();
 
-  // Given back when replaced, published or closed.
   const previewUrl = choice?.previewUrl ?? null;
   useEffect(() => {
     if (!previewUrl) return;
@@ -116,7 +110,6 @@ export function AddStoryDialog({ onPublished, onClose }: AddStoryDialogProps) {
   }
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    // Without this the browser opens the file instead.
     event.preventDefault();
     setDragging(true);
   }
@@ -197,7 +190,6 @@ export function AddStoryDialog({ onPublished, onClose }: AddStoryDialogProps) {
         }
       >
         <div className="flex flex-col gap-4">
-          {/* Dropping is for pointers; the button does the same for everyone. */}
           <div
             data-testid="photo-drop-zone"
             onDragEnter={handleDragOver}
@@ -209,7 +201,6 @@ export function AddStoryDialog({ onPublished, onClose }: AddStoryDialogProps) {
             }`}
           >
             {previewUrl ? (
-              // A blob: address of the file just chosen, on this device.
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={previewUrl}
@@ -249,7 +240,6 @@ export function AddStoryDialog({ onPublished, onClose }: AddStoryDialogProps) {
       title="New story"
       onClose={onClose}
       dismissible={!submitting}
-      // The same as the first step's, so the dialog isn't opened again.
       initialFocus={photoInputRef}
       size="2xl"
       headerStart={

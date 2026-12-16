@@ -21,16 +21,13 @@ type SessionsListProps = {
   headingRef: Ref<HTMLHeadingElement>;
 };
 
-/** The backend keeps no browser or device, on purpose, so none is shown. */
 export function SessionsList({ sessions: list, headingRef }: SessionsListProps) {
   const { expireSession } = useAuth();
   const { state, restart, refresh, keep } = list;
   const [pending, setPending] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(null);
-  // A ref: `pending` only changes on the next render.
   const inFlight = useRef(false);
-  // The id to focus once what was pressed is gone or enabled again; or the heading.
   const focusNext = useRef<string | null>(null);
   const baseId = useId();
   const headingId = `${baseId}-heading`;
@@ -62,7 +59,6 @@ export function SessionsList({ sessions: list, headingRef }: SessionsListProps) 
         return;
       }
       if (isApiError(error) && error.kind === "not_found") {
-        // It had already ended, which is what was asked for.
         keep((other) => other.id !== session.id);
         setNotice({ tone: "info", text: "That session had already ended." });
         refresh();
@@ -126,7 +122,6 @@ export function SessionsList({ sessions: list, headingRef }: SessionsListProps) 
       </div>
     );
   } else {
-    // Current first; the others as the backend orders them.
     const sessions = [...state.sessions].sort(
       (a, b) => Number(b.isCurrent) - Number(a.isCurrent),
     );
@@ -171,7 +166,6 @@ export function SessionsList({ sessions: list, headingRef }: SessionsListProps) 
                         variant="outline"
                         onClick={() => logOutSession(session)}
                         disabled={pending !== null}
-                        // Same button on every row: the position separates same-minute sessions.
                         aria-label={`${pending === session.id ? "Logging out" : "Log out"} other session ${
                           others.indexOf(session) + 1
                         }, signed in ${formatFullDate(session.createdAt)}`}
@@ -244,7 +238,6 @@ type OthersConfirmationProps = {
   onCancel: () => void;
 };
 
-/** Cancel has focus first, so Enter logs nothing out by accident. */
 function OthersConfirmation({ pending, onConfirm, onCancel }: OthersConfirmationProps) {
   const questionId = useId();
 

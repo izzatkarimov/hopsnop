@@ -32,7 +32,7 @@ type Query =
   | { username: string }
   | { username: null; problem: string | null };
 
-/** Backend rules (app/schemas/auth.py): ignores case, spaces; a leading @ is fine. */
+/** Same rules as the backend: case and spaces ignored, a leading @ is fine. */
 function queryFrom(text: string, { submitted }: { submitted: boolean }): Query {
   const value = text.trim().replace(/^@/, "");
   if (value === "") return { username: null, problem: null };
@@ -47,7 +47,6 @@ function queryFrom(text: string, { submitted }: { submitted: boolean }): Query {
     return { username: null, problem: "Usernames have at most 30 characters." };
   }
   if (!isUsername(value)) {
-    // Too short for any account; only said on submit.
     return {
       username: null,
       problem: submitted ? "Usernames have at least 3 characters." : null,
@@ -56,7 +55,6 @@ function queryFrom(text: string, { submitted }: { submitted: boolean }): Query {
   return { username: value.toLowerCase() };
 }
 
-/** The backend has no search: this looks up exact usernames only. */
 export function UserLookup() {
   const auth = useAuth();
   const [text, setText] = useState("");
@@ -89,7 +87,6 @@ export function UserLookup() {
       }
     } catch (error) {
       if (lookupId !== latest.current) return;
-      // Not an answer for this username, so it may be asked for again.
       current.current = null;
       setLookup({ status: "error", username, message: unexpectedErrorMessage(error) });
     }
@@ -101,7 +98,6 @@ export function UserLookup() {
     const query = queryFrom(value, { submitted: false });
 
     if (query.username === null) {
-      // Whatever was on its way doesn't answer what's there now.
       latest.current++;
       current.current = null;
       setProblem(query.problem);
@@ -111,7 +107,6 @@ export function UserLookup() {
     }
 
     setProblem(null);
-    // E.g. only the case or a space changed.
     if (query.username === current.current) return;
 
     latest.current++;
@@ -134,7 +129,6 @@ export function UserLookup() {
 
   function handleFollowChange(id: string, followedByViewer: boolean) {
     setLookup((current) =>
-      // Another account may have been looked up since.
       current.status === "found" && current.profile.id === id
         ? { ...current, profile: { ...current.profile, followedByViewer } }
         : current,
@@ -206,7 +200,6 @@ export function UserLookup() {
         {result ? (
           <Card surface="shell">{result}</Card>
         ) : (
-          // From 1100px the panel on the right says it.
           <Card className="wide:hidden">
             <SearchTips />
           </Card>
@@ -230,7 +223,7 @@ function AccountCard({ profile, isViewer, onFollowChange }: AccountCardProps) {
 
   return (
     <Card className="flex gap-3 p-4">
-      {/* Pointer only: keyboard and screen readers reach the profile by name. */}
+      {/* For pointers only, as keyboard and screen readers reach the profile by name. */}
       <Link
         href={href}
         tabIndex={-1}
@@ -260,7 +253,7 @@ function AccountCard({ profile, isViewer, onFollowChange }: AccountCardProps) {
         </div>
 
         {profile.bio && (
-          // User-written: only ever rendered as text.
+          // User-written, so only ever rendered as text.
           <p className="text-body whitespace-pre-wrap text-secondary wrap-break-word">
             {profile.bio}
           </p>

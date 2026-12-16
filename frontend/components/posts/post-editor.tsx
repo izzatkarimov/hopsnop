@@ -15,12 +15,10 @@ type PostEditorProps = {
   onClose: () => void;
 };
 
-/** The post shows what was published until the backend accepts the new text. */
 export function PostEditor({ post, onSave, onClose }: PostEditorProps) {
   const [text, setText] = useState(post.content);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  // A ref: `saving` only changes on the next render.
   const inFlight = useRef(false);
   const inputId = useId();
   const counterId = useId();

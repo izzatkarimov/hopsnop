@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { IconInfo, IconWarning } from "./icons";
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 const tones = {
   error: { box: "bg-danger/12 inset-ring-danger/24", icon: "text-danger" },
   warning: { box: "bg-warning/12 inset-ring-warning/24", icon: "text-warning" },
@@ -10,12 +10,10 @@ const tones = {
 
 type NoticeProps = {
   tone: keyof typeof tones;
-  /** Bold first line; the children then explain it. */
   title?: string;
   children?: ReactNode;
 };
 
-/** An error is announced at once (role="alert"), the others politely. */
 export function Notice({ tone, title, children }: NoticeProps) {
   const Glyph = tone === "info" ? IconInfo : IconWarning;
   const role = tone === "error" ? "alert" : "status";

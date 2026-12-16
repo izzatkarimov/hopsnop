@@ -1,4 +1,4 @@
-/* The one way to the API. Content-Type is the only header the backend's CORS allows. */
+/* Content-Type is the only header the backend's CORS allows. */
 
 // Next.js inlines NEXT_PUBLIC_ variables only when referenced exactly like this.
 const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
@@ -20,10 +20,8 @@ export type ApiErrorKind =
   | "not_found"
   | "conflict"
   | "rate_limited"
-  /** Any other 4xx, e.g. an invalid or expired token. */
   | "bad_request"
   | "server"
-  /** No response at all: offline, API unreachable, or blocked by CORS. */
   | "network";
 
 export class ApiError extends Error {
@@ -61,7 +59,6 @@ export function unexpectedErrorMessage(error: unknown): string {
     : "Something went wrong. Please try again.";
 }
 
-/** No duration is made up for an answer without one. */
 function rateLimitMessage(retryAfter: number | null): string {
   if (retryAfter === null) {
     return "Too many attempts. Please wait a while before trying again.";
@@ -72,7 +69,6 @@ function rateLimitMessage(retryAfter: number | null): string {
       seconds === 1 ? "second" : "seconds"
     } before trying again.`;
   }
-  // Rounded up, so the wait named is never too short.
   const minutes = Math.ceil(retryAfter / 60);
   return `Too many attempts. Please wait about ${minutes} ${
     minutes === 1 ? "minute" : "minutes"
@@ -88,22 +84,19 @@ type ApiRequestOptions = {
     }
   | {
       body?: never;
-      /** The browser writes the Content-Type header itself, with the boundary. */
       form: FormData;
     }
 );
 
-/** Null for anything else: another host's address is never loaded. */
 export function apiAssetUrl(path: string | null | undefined): string | null {
   if (!API_URL || !path) return null;
-  // One leading slash: "//host/x" would be another host.
+  // Exactly one leading slash, as "//host/x" would be another host.
   if (!/^\/(?!\/)[\w\-./%]*$/.test(path)) return null;
   return `${API_URL}${path}`;
 }
 
 export type ApiFile = {
   blob: Blob;
-  /** Null also if the API doesn't expose the header to this origin. */
   filename: string | null;
 };
 
@@ -133,7 +126,6 @@ export async function apiDownload(
   try {
     blob = await response.blob();
   } catch {
-    // The connection broke off while the body was arriving.
     throw unreadable(response);
   }
   return { blob, filename: filenameOf(response) };
@@ -157,7 +149,6 @@ async function send(
       body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
-    // fetch() rejects only when no response arrived.
     throw new ApiError("network", null, "The server could not be reached.");
   }
 
@@ -187,7 +178,6 @@ function filenameOf(response: Response): string | null {
   const header = response.headers.get("Content-Disposition") ?? "";
   const match = /;\s*filename\s*=\s*(?:"([^"]*)"|([^";\s]+))/i.exec(header);
   const name = (match?.[1] ?? match?.[2] ?? "").replace(/[^\w.-]/g, "_");
-  // Nothing but dots is no name.
   return /[^.]/.test(name) ? name : null;
 }
 
@@ -202,7 +192,6 @@ function kindForStatus(status: number): ApiErrorKind {
   return "bad_request";
 }
 
-/** Whole seconds; anything else, or a withheld header, is no duration. */
 function retryAfterOf(response: Response): number | null {
   if (response.status !== 429) return null;
   const value = response.headers.get("Retry-After")?.trim();
@@ -245,11 +234,9 @@ function toFieldErrors(issues: unknown[]): Record<string, string> {
     const { loc, msg } = issue as Partial<ApiValidationIssue>;
     if (!Array.isArray(loc) || typeof msg !== "string") continue;
 
-    // loc is ["body", "<field>", ...]; errors about the whole body have no field.
     const field = loc[1];
     if (loc[0] !== "body" || typeof field !== "string") continue;
 
-    // Rules written in the backend arrive with this prefix.
     fieldErrors[field] ??= msg.replace(/^Value error, /, "");
   }
   return fieldErrors;

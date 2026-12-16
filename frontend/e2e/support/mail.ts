@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 
-/** The development email sender logs each link; the address is unique to its test. */
 export async function verificationLink(email: string): Promise<string> {
   const log = process.env.E2E_API_LOG;
   if (!log) throw new Error("E2E_API_LOG is not set: the global setup didn't run.");

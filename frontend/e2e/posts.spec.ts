@@ -34,7 +34,6 @@ test("post, reply, like, repost, delete, and follow into the Following feed", as
   await post(asAlice, removed).getByRole("group", { name: "Delete post" }).getByRole("button", { name: "Delete" }).click();
   await expect(post(asAlice, removed)).toHaveCount(0);
 
-  // For you is every post, newest first.
   await asBob.goto("/");
   await expect(post(asBob, kept)).toBeVisible();
   await expect(post(asBob, removed)).toHaveCount(0);
@@ -52,7 +51,6 @@ test("post, reply, like, repost, delete, and follow into the Following feed", as
   await asBob.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(asBob.getByRole("region", { name: "Replies" }).getByText(reply)).toBeVisible();
 
-  // What Bob did, as Alice sees it.
   await asAlice.reload();
   await expect(post(asAlice, kept).getByRole("button", { name: /^Like/ })).toHaveAccessibleName("Like, 1");
   await expect(post(asAlice, kept).getByRole("button", { name: /^Repost/ })).toHaveAccessibleName("Repost, 1");

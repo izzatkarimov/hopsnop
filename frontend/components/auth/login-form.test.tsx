@@ -167,7 +167,6 @@ describe("LoginForm", () => {
     await user.click(submit);
     await waitFor(() => expect(authState()).toBe("authenticated"));
 
-    // The check was asked before the login, so its answer is out of date.
     await act(() => check.respond(json(401, { detail: "Not authenticated." })));
     await act(() => new Promise((resolve) => setImmediate(resolve)));
 
@@ -278,7 +277,6 @@ describe("LoginForm: two-factor login", () => {
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
     expect(code).toHaveAccessibleDescription("Can't use the app? Enter one of your recovery codes instead.");
     expect(code).toHaveAttribute("autocomplete", "one-time-code");
-    // A numeric keypad couldn't type a recovery code.
     expect(code).not.toHaveAttribute("inputmode");
     expect(authState()).toBe("unauthenticated");
     expect(codeRequests()).toEqual([]);
@@ -498,7 +496,6 @@ describe("LoginForm: two-factor login", () => {
     expect([...nav.router.push.mock.calls, ...nav.router.replace.mock.calls].some(mentions)).toBe(false);
     for (const spy of consoles) expect(spy.mock.calls.some(mentions)).toBe(false);
     expect(document.body.innerHTML).not.toContain(CHALLENGE);
-    // Sent to the backend, in the body, and nowhere else.
     expect(api.calls().filter(mentions).map((call) => call.path)).toEqual([
       "/auth/login/two-factor",
       "/auth/login/two-factor",

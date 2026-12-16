@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-/** For secrets: nothing is logged, and the status never repeats the text. */
+/** For secrets, so nothing is logged and the status never repeats the text. */
 export function useCopy(text: string) {
   const [status, setStatus] = useState("");
 

@@ -18,7 +18,6 @@ const CODE_FIELD = "code";
 type TwoFactorLoginStepProps = {
   challenge: string;
   onBack: () => void;
-  /** The backend no longer takes this challenge: a new login is needed. */
   onExpired: () => void;
 };
 
@@ -32,7 +31,6 @@ export function TwoFactorLoginStep({
   const [codeError, setCodeError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render.
   const inFlight = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -66,7 +64,6 @@ export function TwoFactorLoginStep({
     inFlight.current = true;
     setSubmitting(true);
     try {
-      // GuestOnly moves on once auth state changes; the form stays disabled until then.
       await logInWithCode(challenge, code);
     } catch (error) {
       inFlight.current = false;
@@ -75,7 +72,6 @@ export function TwoFactorLoginStep({
         showCodeError(form, "That code didn't work. Check it and try again.");
         return;
       }
-      // The code was checked above, so a 422 is about the challenge.
       if (
         isInvalidLoginChallengeError(error) ||
         (isApiError(error) &&
@@ -90,7 +86,7 @@ export function TwoFactorLoginStep({
 
   return (
     <AuthCard>
-      {/* method="post": before JS loads, GET would put the code in the URL. */}
+      {/* method="post", or before JS loads a GET would put the code in the URL. */}
       <form
         method="post"
         noValidate

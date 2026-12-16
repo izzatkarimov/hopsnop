@@ -21,7 +21,6 @@ export function PasswordField(props: PasswordFieldProps) {
       prefix={<IconLock />}
       trailing={
         <IconButton
-          // Named after the field, so each password field's button is distinct.
           label={`${visible ? "Hide" : "Show"} ${props.label.toLowerCase()}`}
           icon={<IconEye />}
           variant={visible ? "secondary" : "ghost"}

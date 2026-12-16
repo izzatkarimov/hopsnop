@@ -13,12 +13,10 @@ type FollowButtonProps = {
   onChange: (following: boolean) => void;
 };
 
-/** Shows only the backend's answer: nothing changes until a request succeeds. */
 export function FollowButton({ username, following, onChange }: FollowButtonProps) {
   const { expireSession } = useAuth();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A ref: `pending` only changes on the next render.
   const inFlight = useRef(false);
 
   async function handleClick() {

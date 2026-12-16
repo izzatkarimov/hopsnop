@@ -26,7 +26,6 @@ type State =
   | { phase: "verifying" }
   | { phase: "verified" }
   | { phase: "invalid" }
-  /** The request itself failed; the token may still be good. */
   | { phase: "error"; message: string };
 
 /** The token is read once, kept in memory, POSTed, and never logged or stored. */
@@ -58,7 +57,6 @@ export function VerifyEmail() {
     if (!urlToken || token.current !== null) return;
     token.current = urlToken;
 
-    // Take the token out of the address bar and history.
     window.history.replaceState(null, "", window.location.pathname);
 
     verify(urlToken);

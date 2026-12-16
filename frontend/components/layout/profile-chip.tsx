@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCurrentUser } from "@/components/auth/auth-provider";
 import { Avatar } from "@/components/ui/avatar";
 
-/** The signed-in user, linking to their profile; just the avatar on the rail. */
 export function ProfileChip() {
   const viewer = useCurrentUser();
 

@@ -6,7 +6,6 @@ import { api, json } from "./api";
 import type { Reply } from "./api";
 import { authState } from "./render";
 
-/** The same probe as renderSignedIn's, so authState() reads it too. */
 function AuthState() {
   const { status } = useAuth();
   return <span data-testid="auth-state">{status}</span>;

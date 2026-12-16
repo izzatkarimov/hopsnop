@@ -40,7 +40,6 @@ function useGreeting(name: string): string {
   );
 }
 
-/** A post can be in both feeds, so changes (usePostActions) apply to both. */
 export function HomeFeed() {
   const viewer = useCurrentUser();
   const name = firstName(viewer);
@@ -53,7 +52,6 @@ export function HomeFeed() {
   const following = useFeed(getFollowingFeed, followingOpened);
   const { handlers, notice } = usePostActions([forYou, following]);
 
-  // Published from the dialog, here or on another page: shown at the top of For you.
   const { published, clearPublished } = newPost;
   const [seenPublished, setSeenPublished] = useState(published);
   if (published !== seenPublished) {
@@ -102,7 +100,6 @@ export function HomeFeed() {
           <span className="min-w-0 flex-1 truncate text-body text-muted">
             What&apos;s new, {name}?
           </span>
-          {/* Looks like the dialog's button; the whole tile is the button. */}
           <span
             aria-hidden="true"
             className={`inline-flex h-9 shrink-0 items-center rounded-full px-4 text-control font-semibold ${buttonVariants.primary}`}

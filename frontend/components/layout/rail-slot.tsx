@@ -17,13 +17,11 @@ export function RailSlotProvider({ children }: { children: ReactNode }) {
   return <RailSlotContext value={value}>{children}</RailSlotContext>;
 }
 
-/** Where a page's own card goes in the right panel. */
 export function RailSlot() {
   const { setElement } = useContext(RailSlotContext);
   return <div ref={setElement} className="empty:hidden" />;
 }
 
-/** Shown in the panel, with the page's own state: nothing is loaded twice. */
 export function RailCard({ children }: { children: ReactNode }) {
   const { element } = useContext(RailSlotContext);
   return element && createPortal(children, element);

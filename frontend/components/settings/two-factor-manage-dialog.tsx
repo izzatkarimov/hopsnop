@@ -23,10 +23,8 @@ import {
 import { validateAppCode, validateAppOrRecoveryCode } from "@/lib/auth-validation";
 import { SettingsRow } from "./settings-row";
 
-/** At or below this, new codes are asked for. */
 export const LOW_RECOVERY_CODES = 3;
 
-/** Null while there are enough. */
 export function lowRecoveryCodesWarning(left: number): string | null {
   if (left > LOW_RECOVERY_CODES) return null;
   const what =
@@ -74,7 +72,6 @@ type TwoFactorManageDialogProps = {
   onReplaced: (recoveryCodes: string[]) => void;
   onDisabled: () => void;
   onClose: () => void;
-  /** Turned off elsewhere meanwhile. */
   onOutOfDate: () => void;
 };
 
@@ -93,7 +90,6 @@ export function TwoFactorManageDialog({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render.
   const inFlight = useRef(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -106,7 +102,6 @@ export function TwoFactorManageDialog({
       lastAction.current = action;
       passwordRef.current?.focus();
     } else if (lastAction.current) {
-      // Back on the row it came from.
       const rows = dialogRef.current?.querySelectorAll<HTMLElement>("button[aria-haspopup]");
       rows?.[lastAction.current === "replace" ? 0 : 1]?.focus();
     }
@@ -134,7 +129,6 @@ export function TwoFactorManageDialog({
     const disabling = action === "disable";
     const found: FieldErrors = {};
     if (password === "") found.password = "Enter your password.";
-    // Replacing takes a code from the app only.
     const codeError = disabling ? validateAppOrRecoveryCode(code) : validateAppCode(code);
     if (codeError) found.code = codeError;
     if (disabling && !understood) {
@@ -147,7 +141,6 @@ export function TwoFactorManageDialog({
     inFlight.current = true;
     setSubmitting(true);
     try {
-      // Both sent as typed.
       if (disabling) {
         await disableTwoFactor(password, code);
         onDisabled();
@@ -238,7 +231,7 @@ export function TwoFactorManageDialog({
           </div>
         </div>
       ) : (
-        // method="post": before JS loads, GET would put the password in the URL.
+        // method="post", or before JS loads a GET would put the password in the URL.
         <form
           key={action}
           id={formId}
@@ -278,7 +271,7 @@ export function TwoFactorManageDialog({
             />
           ) : (
             <>
-              {/* No inputMode: a numeric keypad couldn't type a recovery code. */}
+              {/* A numeric keypad couldn't type a recovery code, so there is no inputMode. */}
               <Field
                 label="Code"
                 name="code"

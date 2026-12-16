@@ -7,10 +7,8 @@ const LENGTH = 6;
 
 type CodeInputProps = {
   label: string;
-  /** Kept for assistive technology only. */
   labelHidden?: boolean;
   name: string;
-  /** Digits only, at most 6. */
   value: string;
   onChange: (value: string) => void;
   error?: string | null;
@@ -18,7 +16,6 @@ type CodeInputProps = {
   ref?: Ref<HTMLInputElement>;
 };
 
-/** One real input for a 6-digit code; the boxes only draw what is in it. */
 export function CodeInput({
   label,
   labelHidden,
@@ -68,7 +65,7 @@ export function CodeInput({
             </Fragment>
           ))}
         </div>
-        {/* No maxLength: it would cut a pasted "123 456" short. */}
+        {/* A maxLength would cut a pasted "123 456" short. */}
         <input
           ref={ref}
           id={id}

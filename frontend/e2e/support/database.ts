@@ -2,10 +2,9 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { DATABASE_ADMIN_URL, PYTHON, onlyThese } from "./env";
 
-/** The only names this suite makes or drops; hopsnop and hopsnop_test can never match. */
+/** The only names this suite makes or drops, never hopsnop or hopsnop_test. */
 export const E2E_DATABASE = /^hopsnop_e2e_[a-z0-9]+$/;
 
-// Run with the backend's psycopg; the guard is repeated where the SQL runs.
 const SCRIPT = String.raw`
 import re, sys
 import psycopg
@@ -26,7 +25,6 @@ with psycopg.connect(admin_url, autocommit=True) as db:
 
 type Action = "create" | "drop" | "stale";
 
-/** Returns the names it created or dropped. */
 export function database(action: Action, name?: string): string[] {
   if (name !== undefined && !E2E_DATABASE.test(name)) {
     throw new Error(`Refused: ${name} is not an e2e database.`);
@@ -42,7 +40,6 @@ export function database(action: Action, name?: string): string[] {
   return result.stdout.split("\n").filter(Boolean);
 }
 
-/** The admin URL, pointed at one database, as SQLAlchemy names the driver. */
 export function databaseUrl(name: string): string {
   const url = new URL(DATABASE_ADMIN_URL);
   url.pathname = `/${name}`;

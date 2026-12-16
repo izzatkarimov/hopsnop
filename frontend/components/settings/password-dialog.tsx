@@ -31,7 +31,6 @@ const API_FIELDS: Record<string, FieldName> = {
   new_password: "newPassword",
 };
 
-/** Checked exactly as typed; never trimmed. */
 function validate(values: Values): FieldErrors {
   const errors: FieldErrors = {};
   if (values.currentPassword === "") {
@@ -71,20 +70,17 @@ function focusFirstInvalid(form: HTMLFormElement, errors: FieldErrors): boolean 
 }
 
 type PasswordDialogProps = {
-  /** Then a code is asked for as well. */
   twoFactorOn: boolean;
   onChanged: () => void;
   onClose: () => void;
 };
 
-/** The backend sets a new cookie for this session and ends the others. */
 export function PasswordDialog({ twoFactorOn, onChanged, onClose }: PasswordDialogProps) {
   const { expireSession } = useAuth();
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A ref: `submitting` only changes on the next render, too late for a second submit.
   const inFlight = useRef(false);
   const currentRef = useRef<HTMLInputElement>(null);
   const stepUp = useStepUpCode(twoFactorOn);
@@ -98,7 +94,6 @@ export function PasswordDialog({ twoFactorOn, onChanged, onClose }: PasswordDial
       required: true,
       onChange: (event: { target: { value: string } }) => {
         setValues((current) => ({ ...current, [field]: event.target.value }));
-        // Also, "don't match" goes stale once the new password changes.
         setErrors((current) => ({
           ...current,
           [field]: undefined,
@@ -118,7 +113,6 @@ export function PasswordDialog({ twoFactorOn, onChanged, onClose }: PasswordDial
     setErrors(found);
     setFormError(null);
     const codeInvalid = stepUp.check();
-    // In the order shown: the code comes right after the current password.
     if (found.currentPassword) {
       currentRef.current?.focus();
       return;
@@ -167,7 +161,7 @@ export function PasswordDialog({ twoFactorOn, onChanged, onClose }: PasswordDial
         </Button>
       }
     >
-      {/* method="post": before JS loads, GET would put the passwords in the URL. */}
+      {/* method="post", or before JS loads a GET would put the passwords in the URL. */}
       <form
         id={formId}
         method="post"

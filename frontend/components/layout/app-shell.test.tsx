@@ -19,11 +19,9 @@ vi.mock("next/navigation", () => ({
 
 beforeEach(() => {
   nav.pathname = "/";
-  // Like the router: a push shows the other page.
   nav.router.push.mockImplementation((href: string) => nav.go(href));
 });
 
-/** Stands in for the pages, following the router. */
 function Pages() {
   const [pathname, setPathname] = useState(nav.pathname);
   useEffect(() => {

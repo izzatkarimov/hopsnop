@@ -46,7 +46,6 @@ export async function listSessions(): Promise<Session[]> {
   return response.map(toSession);
 }
 
-/** Ending the current one also clears the cookie: this browser is signed out. */
 export async function revokeSession(sessionId: string): Promise<void> {
   await apiRequest<void>(`/auth/sessions/${encodeURIComponent(sessionId)}`, {
     method: "DELETE",

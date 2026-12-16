@@ -27,9 +27,7 @@ import type { PostContainer, PostHandlers } from "./use-post-actions";
 
 type Loaded =
   | { status: "loading" }
-  /** One backend answer for missing, deleted and hidden: they can't be told apart. */
   | { status: "unavailable" }
-  /** The request failed; the post may well exist. */
   | { status: "error"; message: string }
   | { status: "ready"; post: Post };
 
@@ -38,7 +36,6 @@ function useLoadedPost(postId: string | null, attempt: number) {
 
   useEffect(() => {
     if (postId === null) return;
-    // Set by the cleanup, so a stale request can't change the state.
     let ignore = false;
 
     getPost(postId).then(
@@ -71,7 +68,6 @@ function useLoadedPost(postId: string | null, attempt: number) {
   return { state, setState, container };
 }
 
-/** Back within the site when the tab came from here, otherwise Home. */
 function BackButton() {
   const router = useRouter();
   const navigated = useHasNavigated();
@@ -87,7 +83,6 @@ function BackButton() {
   );
 }
 
-/** Shows only the backend's answer; nothing while it's unknown or couldn't be had. */
 function AuthorFollow({ username }: { username: string }) {
   const [following, setFollowing] = useState<boolean | null>(null);
 
@@ -110,7 +105,6 @@ function AuthorFollow({ username }: { username: string }) {
   return <FollowButton username={username} following={following} onChange={setFollowing} />;
 }
 
-/** A visitor is asked to log in; the backend refuses a reply without a session. */
 export function PostThread({ postId }: { postId: string }) {
   const auth = useAuth();
   const viewer = auth.status === "authenticated" ? auth.user : null;
@@ -126,7 +120,6 @@ export function PostThread({ postId }: { postId: string }) {
     (cursor?: string | null) => listReplies(postId, { cursor }),
     [postId],
   );
-  // Not before the post is known: a hidden post has no replies to ask for.
   const replies = useFeed(loadReplies, post !== null);
 
   const { handlers, notice } = usePostActions([
@@ -196,7 +189,6 @@ export function PostThread({ postId }: { postId: string }) {
             title="This post is unavailable"
             description="It may have been deleted, or the link may be wrong."
             action={
-              // Home needs a session: a visitor would only be sent on to the login page.
               viewer ? (
                 <ButtonLink href="/" variant="primary">
                   Go to Home

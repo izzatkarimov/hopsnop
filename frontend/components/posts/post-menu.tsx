@@ -22,7 +22,6 @@ type PostMenuProps = {
   isOwnPost: boolean;
   onEdit?: () => void;
   onDelete?: () => void;
-  /** A short line under the post: what an item did, or why it couldn't. */
   onStatus: (message: string) => void;
 };
 
@@ -31,7 +30,6 @@ export function PostMenu({ post, isOwnPost, onEdit, onDelete, onStatus }: PostMe
   const signedIn = auth.status === "authenticated";
   const { username } = post.author;
   const [open, setOpen] = useState(false);
-  // Known only once asked for; left out until then, or if the answer never comes.
   const [following, setFollowing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);

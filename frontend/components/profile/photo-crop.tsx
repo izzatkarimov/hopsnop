@@ -8,9 +8,7 @@ import { Slider } from "@/components/ui/slider";
 import { MAX_ZOOM, MIN_ZOOM, cropSide, moveCrop, zoomCrop } from "@/lib/crop";
 import type { Crop, Size } from "@/lib/crop";
 
-/** The circle's width where there is room. */
 const CIRCLE = 280;
-/** Screen pixels per key press. */
 const STEP = 8;
 const LARGE_STEP = 32;
 const ZOOM_STEP = 0.1;
@@ -25,7 +23,6 @@ const MOVES: Record<string, [number, number]> = {
 type PhotoCropProps = {
   src: string;
   imageRef: RefObject<HTMLImageElement | null>;
-  /** Null until the picture has loaded. */
   picture: { size: Size; crop: Crop } | null;
   onLoad: (size: Size) => void;
   onUnreadable: () => void;
@@ -81,7 +78,6 @@ export function PhotoCrop({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // Left to the browser, e.g. its own zoom.
     if (disabled || event.ctrlKey || event.metaKey || event.altKey) return;
 
     const move = MOVES[event.key];
@@ -127,7 +123,6 @@ export function PhotoCrop({
         }`}
       >
         <div ref={circleRef} className="relative aspect-square w-full max-w-70 shrink-0">
-          {/* A blob: address of the file just chosen, on this device. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             ref={imageRef}

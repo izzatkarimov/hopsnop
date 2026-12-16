@@ -28,7 +28,7 @@ function handlers(viewerId: string | null = account.id): PostHandlers {
 const urlOf = (id: string) => `${window.location.origin}/posts/${id}`;
 
 afterEach(() => {
-  // jsdom has no share sheet; a test may have added one.
+  // jsdom has no share sheet, but a test may have added one.
   Reflect.deleteProperty(navigator, "share");
 });
 

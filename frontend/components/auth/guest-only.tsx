@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./auth-provider";
 
-/** Also what moves the user on after a successful login. */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const router = useRouter();

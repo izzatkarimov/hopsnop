@@ -47,7 +47,6 @@ export function AccountCard({ state, onEdit, onRetry }: AccountCardProps) {
           onOpen={onEdit}
           divided
         />
-        {/* The API can't change these two. */}
         <SettingsRow icon={<IconAt />} title="Username" detail={`@${profile.username}`} divided />
         <SettingsRow
           icon={<IconMail />}

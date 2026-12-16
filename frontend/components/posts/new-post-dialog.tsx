@@ -18,7 +18,6 @@ type NewPostDialogProps = {
 export function NewPostDialog({ viewer, onClose, onPublished }: NewPostDialogProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
-  // Unsent text is never thrown away without asking.
   const [confirming, setConfirming] = useState(false);
   const focusText = useRef(false);
   const formId = useId();

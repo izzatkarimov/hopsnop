@@ -102,7 +102,6 @@ describe("UserLookup", () => {
   });
 
   it("says the same of an account that isn't verified as of one that doesn't exist", async () => {
-    // One backend answer for both.
     api.on("GET", "/users/not_verified", json(404, { detail: "User not found." }));
     const { user, input } = await setup();
 
@@ -284,7 +283,6 @@ describe("UserLookup", () => {
 });
 
 describe("UserLookup while the user types", () => {
-  // The test moves the typing timer; user-event and findBy would wait on their own.
   async function setupTyping() {
     await renderSignedIn(<UserLookup />);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

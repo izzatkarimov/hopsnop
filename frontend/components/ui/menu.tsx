@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { ComponentType, KeyboardEvent, ReactNode, RefObject } from "react";
 import type { IconProps } from "./icons";
 
-/* Full class names are listed so Tailwind can detect them. */
+/* Full class names, so Tailwind can detect them. */
 const itemClass =
   "flex w-full items-center gap-3 rounded-item px-3 py-2 text-left text-body font-medium outline-hidden hover:bg-edge/6 focus-visible:bg-edge/6 focus-visible:inset-ring focus-visible:inset-ring-ink/72";
 
@@ -36,16 +36,12 @@ export function MenuSeparator() {
 type MenuProps = {
   id: string;
   label: string;
-  /** Escape gives focus back to the button that opened it; Tab and a click elsewhere don't. */
   onClose: (restoreFocus: boolean) => void;
-  /** Holds the opening button too, so a click on it isn't a click elsewhere. */
   containerRef: RefObject<HTMLElement | null>;
-  /** Where it sits, next to its button. */
   className: string;
   children: ReactNode;
 };
 
-/** A WAI-ARIA menu, open while mounted, with its first item focused. */
 export function Menu({ id, label, onClose, containerRef, className, children }: MenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const closeOutside = useEffectEvent(() => onClose(false));
