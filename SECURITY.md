@@ -1,28 +1,6 @@
 # Security policy
 
-## Supported versions
+If you find a vulnerability, please email izzatcodes@gmail.com instead of opening a public issue or pull request.
+Say what is affected, how to reproduce it and which commit you tested. Only test against your own local copy.
 
-Only the `main` branch is supported. Fixes go there and nowhere else.
-
-## Reporting a vulnerability
-
-Please report it privately, never in a public issue, pull request or
-discussion: open the repository's **Security** tab and choose **Report a
-vulnerability**. Only the maintainer can read the report.
-
-Please include:
-
-- what is affected (an endpoint, a page, a file) and the commit you tested;
-- the steps to reproduce it, or a proof of concept;
-- what an attacker could do with it;
-- a suggested fix, if you have one.
-
-Test only against your own local copy, never against someone else's
-deployment or account.
-
-## What to expect
-
-Hopsnop is the practical part of a diploma project, maintained by one person.
-Reports are answered on a best-effort basis, and there is no bug bounty or
-other reward. Valid reports are fixed on `main`, and the reporter is credited
-in the advisory unless they ask not to be.
+Only the `main` branch gets fixes. This is a one-person diploma project, so replies are best effort and there is no bug bounty.
